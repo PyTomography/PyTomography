@@ -133,20 +133,20 @@ tutorials:
 
   t_spect_mc_ac225:
     title: Ac-225 phantom, Monte Carlo reconstruction
-    description: One image of Ac-225 and its daughters, or two (the chain up to Bi-213, and Bi-213 onward), unfiltered
+    description: One image of Ac-225 and its daughters, or two (the chain up to Bi-213, and Bi-213 onward), unfiltered (the viewer's Smoothing control smooths them)
     credit: Siemens Symbia T2 scan of a NEMA IQ phantom (PyTomography tutorial data, Zenodo 15314460, CC BY 4.0)
     layers:
     - {name: CT, kind: ct, image: ct, window: phantom, units: HU}
-    - {name: "Full, 218 + 440 keV", label: "Full Monte Carlo, 218 + 440 keV", kind: spect, array: "final['full, 218 + 440 keV']", affine: object_meta.affine, units: kBq/mL}
-    - {name: "Full, 440 keV", label: "Full Monte Carlo, 440 keV", kind: spect, array: "final['full, 440 keV']", affine: object_meta.affine, units: kBq/mL}
-    - {name: "Full, 218 keV", label: "Full Monte Carlo, 218 keV", kind: spect, array: "final['full, 218 keV']", affine: object_meta.affine, units: kBq/mL}
-    - {name: "Hybrid, 218 + 440 keV", label: "Hybrid, 218 + 440 keV", kind: spect, array: "final['hybrid, 218 + 440 keV']", affine: object_meta.affine, units: kBq/mL}
-    - {name: "Hybrid, 440 keV", label: "Hybrid, 440 keV", kind: spect, array: "final['hybrid, 440 keV']", affine: object_meta.affine, units: kBq/mL}
-    - {name: "Hybrid, 218 keV", label: "Hybrid, 218 keV", kind: spect, array: "final['hybrid, 218 keV']", affine: object_meta.affine, units: kBq/mL}
-    - {name: "Full, Ac-225 before Bi-213", label: "Full Monte Carlo, two images: Ac-225 + daughters before Bi-213", kind: spect, array: "final['full, two images, Ac-225 + daughters before Bi-213']", affine: object_meta.affine, units: kBq/mL}
-    - {name: "Full, Bi-213", label: "Full Monte Carlo, two images: Bi-213 + daughters", kind: spect, array: "final['full, two images, Bi-213 + daughters']", affine: object_meta.affine, units: kBq/mL}
-    - {name: "Hybrid, Ac-225 before Bi-213", label: "Hybrid, two images: Ac-225 + daughters before Bi-213", kind: spect, array: "final['hybrid, two images, Ac-225 + daughters before Bi-213']", affine: object_meta.affine, units: kBq/mL}
-    - {name: "Hybrid, Bi-213", label: "Hybrid, two images: Bi-213 + daughters", kind: spect, array: "final['hybrid, two images, Bi-213 + daughters']", affine: object_meta.affine, units: kBq/mL}
+    - {name: "Full, 218 + 440 keV", label: "Full Monte Carlo, 218 + 440 keV", kind: spect, array: "final['full, 218 + 440 keV']", affine: object_meta.affine, units: kBq/mL, range: [0, 4]}
+    - {name: "Full, 440 keV", label: "Full Monte Carlo, 440 keV", kind: spect, array: "final['full, 440 keV']", affine: object_meta.affine, units: kBq/mL, range: [0, 4]}
+    - {name: "Full, 218 keV", label: "Full Monte Carlo, 218 keV", kind: spect, array: "final['full, 218 keV']", affine: object_meta.affine, units: kBq/mL, range: [0, 4]}
+    - {name: "Hybrid, 218 + 440 keV", label: "Hybrid, 218 + 440 keV", kind: spect, array: "final['hybrid, 218 + 440 keV']", affine: object_meta.affine, units: kBq/mL, range: [0, 4]}
+    - {name: "Hybrid, 440 keV", label: "Hybrid, 440 keV", kind: spect, array: "final['hybrid, 440 keV']", affine: object_meta.affine, units: kBq/mL, range: [0, 4]}
+    - {name: "Hybrid, 218 keV", label: "Hybrid, 218 keV", kind: spect, array: "final['hybrid, 218 keV']", affine: object_meta.affine, units: kBq/mL, range: [0, 4]}
+    - {name: "Full, Ac-225 before Bi-213", label: "Full Monte Carlo, two images: Ac-225 + daughters before Bi-213", kind: spect, array: "final['full, two images, Ac-225 + daughters before Bi-213']", affine: object_meta.affine, units: kBq/mL, range: [0, 4]}
+    - {name: "Full, Bi-213", label: "Full Monte Carlo, two images: Bi-213 + daughters", kind: spect, array: "final['full, two images, Bi-213 + daughters']", affine: object_meta.affine, units: kBq/mL, range: [0, 4]}
+    - {name: "Hybrid, Ac-225 before Bi-213", label: "Hybrid, two images: Ac-225 + daughters before Bi-213", kind: spect, array: "final['hybrid, two images, Ac-225 + daughters before Bi-213']", affine: object_meta.affine, units: kBq/mL, range: [0, 4]}
+    - {name: "Hybrid, Bi-213", label: "Hybrid, two images: Bi-213 + daughters", kind: spect, array: "final['hybrid, two images, Bi-213 + daughters']", affine: object_meta.affine, units: kBq/mL, range: [0, 4]}
 
   t_starguide:
     title: Tc-99m NEMA phantom, GE StarGuide

@@ -1,6 +1,6 @@
 """Ac-225 PSF modelling (DICOM)
 
-The same ARF PSFs on a measured Symbia T2 scan with a non-circular orbit.
+The same Monte Carlo PSFs on a measured Symbia T2 scan with a non-circular orbit.
 
 Script version of the tutorial at https://pytomography.readthedocs.io/en/latest/notebooks/t_ac225_dicom_recon.html
 It computes and saves the results; the plots, what only they need, and the explanations are in the notebook.
@@ -19,10 +19,9 @@ from pytomography import io
 from pytomography.projectors.SPECT import SPECTSystemMatrix
 from pytomography.algorithms import OSEM
 from pytomography.likelihoods import PoissonLogLikelihood
-from pytomography.transforms.SPECT import SPECTAttenuationTransform
+from pytomography.transforms.SPECT import SPECTAttenuationTransform, SPECTMonteCarloPSFTransform
 from pytomography.transforms.shared import GaussianFilter
 import os
-from spectarf.pytomography import camera_model, generate_arfs, psf_transform
 
 path = DATA / 'SPECT'
 
@@ -39,7 +38,6 @@ camera = io.SPECT.camera('Siemens Symbia T')          # energy resolution model 
 #                   material='lead')                    # mm
 # detector = dict(crystal_thickness=9.525, crystal_material='nai', cover_thickness=1.0, cover_material='aluminium',
 #                 backscatter_thickness=100.0, backscatter_material='pmt')   # mm
-stack, response = camera_model(collimator, detector, camera)   # spectarf's camera from these numbers
 
 index_peak = 3
 index_lower = 4
@@ -51,12 +49,10 @@ photopeak = projections[index_peak]
 scatter = io.SPECT.energy_window_scatter(projections, proj_meta, peak=index_peak, lower=index_lower, upper=index_upper,
                                          fwhm_theta=4.7, fwhm_r=11.3, fwhm_z=11.3)
 
-# %% The ARFs
-arfs = generate_arfs(stack, response, proj_meta, peak=index_peak)
-
 # %% Reconstruct
 att_transform = SPECTAttenuationTransform(attenuation_map=attenuation_map)
-psf = psf_transform(arfs, normalize=True)
+psf = SPECTMonteCarloPSFTransform('Ac-225 + daughters', proj_meta.energy_windows[index_peak], lines=[440.44],
+                                  normalize=True, collimator=collimator, detector=detector, camera=camera)
 system_matrix = SPECTSystemMatrix(
         obj2obj_transforms = [att_transform, psf],
         proj2proj_transforms = [],

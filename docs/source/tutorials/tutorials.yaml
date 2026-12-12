@@ -77,6 +77,7 @@ sections:
     data: SIMIND
     topic: Corrections
     summary: Hybrid and full Monte Carlo system matrices with one or both photopeak windows, against the known truth.
+    thumbnail: 0
     datasets:
     - SPECT/SIMIND-Jaszak
   - notebook: t_spect_mc2
@@ -85,6 +86,7 @@ sections:
     data: DICOM
     topic: Corrections
     summary: The same six Monte Carlo reconstructions of a measured NEMA phantom, compared at equal recovery.
+    thumbnail: 0
     datasets:
     - SPECT/Lu177-NEMA-SymT2
   - notebook: t_spect_mc_ac225
@@ -93,6 +95,7 @@ sections:
     data: DICOM
     topic: Corrections
     summary: Ac-225 as one image, or as two from two windows, the chain up to Bi-213 and Bi-213 onward.
+    thumbnail: 1
     datasets:
     - SPECT/Ac225-NEMA-SymT2
   - notebook: t_spectmc_simulation
@@ -101,6 +104,7 @@ sections:
     data: None
     topic: Physics
     summary: spectmc on its own, like SIMIND, a real CT as the patient - projections, energy spectra, the camera's angular response and PSFs.
+    thumbnail: 2
     datasets:
     - SPECT/Lu177-NEMA-SymT2
   - notebook: t_starguide
@@ -117,6 +121,7 @@ sections:
     data: DICOM
     topic: Physics
     summary: The camera simulated once by spectmc, its angular response, the PSF at any distance, and what each camera parameter changes.
+    thumbnail: 1
     datasets:
     - SPECT/Ac225-NEMA-SymT2
   - notebook: t_ac225_simind_recon
