@@ -47,23 +47,23 @@ def _summary(name: str, man: dict) -> dict:
 
 
 def _load(app) -> dict:
-    """{notebook: {manifest, thumb, absolute, title, layers, bytes}} for every tutorial with images."""
-    local = os.environ.get(LOCAL_ENV)
+    """{notebook: {manifest, thumb, absolute, title, layers, bytes}} for every tutorial with images: the host's, and a
+    local run's in their place (``PYTOMOGRAPHY_VIEWER_IMAGES``) for the tutorials that run exported."""
     found = {}
+    path = Path(app.srcdir) / INDEX
+    if path.exists():
+        index = json.loads(path.read_text(encoding="utf8"))
+        host = app.config.pytomo_viewer_host or index["host"]
+        for name, t in index.get("tutorials", {}).items():
+            url = lambda f, name=name: host.format(revision=index["revision"], path=f"{index['prefix']}/{name}/{f}")
+            found[name] = dict(t, absolute=True, manifest=url("manifest.json"),
+                               thumb=url("thumb.png") if t.get("thumb", True) else "")
+    local = os.environ.get(LOCAL_ENV)
     if local:
         for path in sorted(Path(local).glob("*/manifest.json")):
             name = path.parent.name
             found[name] = dict(_summary(name, json.loads(path.read_text(encoding="utf8"))), absolute=False,
                                manifest=f"{LOCAL_DIR}/{name}/manifest.json", thumb=f"{LOCAL_DIR}/{name}/thumb.png")
-        return found
-    path = Path(app.srcdir) / INDEX
-    if not path.exists():
-        return found
-    index = json.loads(path.read_text(encoding="utf8"))
-    host = app.config.pytomo_viewer_host or index["host"]
-    for name, t in index.get("tutorials", {}).items():
-        url = lambda f: host.format(revision=index["revision"], path=f"{index['prefix']}/{name}/{f}")
-        found[name] = dict(t, absolute=True, manifest=url("manifest.json"), thumb=url("thumb.png") if t.get("thumb", True) else "")
     return found
 
 

@@ -476,22 +476,6 @@ def test_spect_kernel_psf_and_its_spectra():
         assert _bytes(parts["one view: rotated object and the transforms' temporaries"]) >= call
 
 
-def test_monte_carlo_hybrid_adds_simind(monkeypatch):
-    from pytomography.projectors.SPECT import dualhead_system_matrix, MonteCarloHybridSPECTSystemMatrix
-    monkeypatch.setattr(dualhead_system_matrix.shutil, "which", lambda name: "simind")
-    base = _spect(psf=False)
-    sm = MonteCarloHybridSPECTSystemMatrix(base.object_meta, base.proj_meta, n_events=10**6, n_parallel=6,
-                                           obj2obj_transforms=base.obj2obj_transforms, proj2proj_transforms=[],
-                                           attenuation_map_140keV=torch.rand(base.object_meta.shape), energy_window_params=['a', 'b', 'c'],
-                                           primary_window_idx=1, isotope_names=['lu177'], isotope_ratios=[1.0], collimator_type='SY-ME',
-                                           crystal_thickness=9.5, cover_thickness=1.0, backscatter_thickness=50.0)
-    parts = _parts(sm.estimate_memory(4))
-    simind = parts['SIMIND processes (6)']
-    assert simind.ram_bytes >= 6 * sm.SIMIND_PROCESS_BYTES and simind.scope == 'chunk'
-    assert parts['attenuation map at 140 keV'].ram_bytes == 4 * np.prod(base.object_meta.shape)
-    assert sm.estimate_memory(4).ram_gb > base.estimate_memory(4).ram_gb
-
-
 def test_extended_system_matrix_adds_up_its_system_matrices():
     """ExtendedSystemMatrix (two photopeaks in one reconstruction, as t_dualpeak): the first system matrix's arrays,
     with the projections of a subset counted for each photopeak, kept and stacked; what the other system matrix holds

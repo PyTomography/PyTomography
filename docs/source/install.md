@@ -25,7 +25,7 @@ Only some tutorials need these.
 | PET and CT | parallelproj 2, from conda-forge: `conda install -c conda-forge parallelproj-core`. On a GPU, add the build for your CUDA, e.g. `"libparallelproj=*=cuda130*"`. |
 | Proton CT | CuPy for your CUDA: `pip install cupy-cuda12x` (CUDA 12) or `pip install cupy-cuda13x` (CUDA 13). |
 | spectarf on an NVIDIA GPU | `pip install "spectarf[cuda]" "nvidia-cuda-nvcc-cu12==12.8.*"`, or `==12.6.*` with PyTorch for CUDA 12.6. On the CPU, spectarf needs nothing more. |
-| SPECT hybrid Monte Carlo | [SIMIND 8.0](https://www.msf.lu.se/en/research/simind-monte-carlo-program/downloads): its folder first on `PATH`, and `SMC_DIR` set to its `smc_dir` folder, ending in a path separator. |
+| SPECT Monte Carlo | [spectmc](https://github.com/lukepolson/spectmc): `pip install spectmc`, on an NVIDIA GPU with a CUDA build of PyTorch. Nothing else: its kernels compile at first use with PyTorch's own compiler. |
 
 :::{dropdown} Supported NVIDIA GPUs
 
@@ -65,9 +65,12 @@ whose OpenMP runtime clashes with PyTorch's. If you already see the error, run
 `conda install -c conda-forge "libblas=*=*openblas"` in the environment. SPECT never needs parallelproj.
 :::
 
-:::{dropdown} SIMIND: why 8.0
-PyTomography is tested with SIMIND 8.0. SIMIND 9.0 is not supported yet: its first build gives wrong projections for
-voxel phantoms. PyTomography runs SIMIND itself; nothing else is needed.
+:::{dropdown} spectmc: what it keeps on disk
+The first run on a computer compiles spectmc's kernels (about two minutes). Each camera's response table is built the
+first time a scan with that camera and those energy windows is simulated (3 to 7 minutes on an RTX 5090, 0.8 to
+1.5 GB), and each scan's Monte Carlo back projector the first time it is used (under a minute, tens of MB). All of it
+is kept in `~/.cache/spectmc` (or the folder `SPECTMC_CACHE` names) and reused. SIMIND's files are still read by
+`io.SPECT.read_simind`; SIMIND itself is no longer needed.
 :::
 
 ## Install for development

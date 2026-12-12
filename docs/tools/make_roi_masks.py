@@ -201,6 +201,61 @@ def nema(io, out: Path, step: float = 0.8) -> Path:
     return target
 
 
+# ---------------------------------------------------------------------------- the Ac-225 phantom, Siemens Symbia T2
+
+#: The two hot spheres' inside diameters (mm) and centres (LPS mm): where the mean of the Monte Carlo tutorial's
+#: reconstructions (spectmc, hybrid and full, both photopeaks, December 2026) puts them, the activity-weighted centre
+#: within each sphere's radius of its hottest voxel. They lie in the rows the Ac-225 tutorials draw their profiles along.
+AC225_SPHERES = {60: (-52.42, -130.90, 688.34), 37: (7.08, -203.74, 699.55)}
+
+
+def ac225_nema(io, out: Path, step: float = 0.8) -> Path:
+    """``ac225_nema_symt2_rois.seg.nrrd`` (SPECT/Ac225-NEMA-SymT2), frame 'patient', 0.8 mm voxels: ``sphere_60mm`` and
+    ``sphere_37mm``, balls of the spheres' inside diameters at :data:`AC225_SPHERES`; ``background``: the phantom's water
+    (the CT between -100 and 40 HU inside its largest piece above -200 HU) at least 15 mm from anything else and at
+    least 20 mm from both spheres, as for the NEMA phantom."""
+    from pytomography.metadata import ObjectMeta
+    path = DATA / 'Ac225-NEMA-SymT2'
+    ct = io.load_image(sorted(str(f) for f in (path / 'CT').glob('*')))
+    ijk = np.argwhere(largest_piece(ct.data > -200))
+    corners = (ct.affine[:3, :3] @ np.stack([ijk.min(0), ijk.max(0)]).T).T + ct.affine[:3, 3]
+    lo, hi = corners.min(0) - 6, corners.max(0) + 6
+    shape = tuple(int(np.ceil((h - l) / step)) + 1 for l, h in zip(lo, hi))
+    grid = ObjectMeta((step,) * 3, shape, centre=tuple((lo + hi) / 2), frame='patient')
+    hu = ct.on(grid, fill=-1000).cpu().numpy()
+    phantom = fill_slices(largest_piece(hu > -200))
+    labels = np.zeros(shape, np.uint8)
+    names = {}
+    for value, (d, c) in enumerate(AC225_SPHERES.items(), start=1):
+        # the ball, in the box of fine voxels around it
+        c = np.asarray(c)
+        b_lo = np.maximum(np.floor((c - d / 2 - grid.affine[:3, 3]) / step).astype(int) - 1, 0)
+        b_hi = np.minimum(np.ceil((c + d / 2 - grid.affine[:3, 3]) / step).astype(int) + 2, shape)
+        axes = [grid.affine[a, 3] + step * np.arange(b_lo[a], b_hi[a]) - c[a] for a in range(3)]
+        X, Y, Z = np.meshgrid(*axes, indexing='ij')
+        box = tuple(slice(l, h) for l, h in zip(b_lo, b_hi))
+        labels[box][X ** 2 + Y ** 2 + Z ** 2 <= (d / 2) ** 2] = value
+        names[f'sphere_{d}mm'] = value
+    spheres = labels > 0
+    smooth = ndimage.gaussian_filter(hu, 1.0 / step)
+    pieces, _ = ndimage.label(phantom & ~((smooth > -100) & (smooth < 40)))
+    sizes = np.bincount(pieces.ravel())
+    water = phantom & ~np.isin(pieces, [k for k in np.flatnonzero(sizes >= 50) if k > 0])
+    background = (water & (ndimage.distance_transform_edt(water, sampling=step) >= 15)
+                  & (ndimage.distance_transform_edt(~spheres, sampling=step) >= 20))
+    labels[background & ~spheres] = 3
+    names['background'] = 3
+    labels, A = crop_to_labels(labels, grid.affine)
+    notes = {'pytomography_made_by': MADE_BY,
+             'pytomography_sphere_centres_lps_mm': '; '.join(f'{d} mm ({c[0]:.2f}, {c[1]:.2f}, {c[2]:.2f})'
+                                                             for d, c in AC225_SPHERES.items()),
+             'pytomography_sphere_source': "the mean of the Monte Carlo tutorial's reconstructions (December 2026)"}
+    target = out / 'ac225_nema_symt2_rois.seg.nrrd'
+    write_seg_nrrd(target, labels, A, names, 'patient', notes)
+    print(summary(target.name, labels, names, step))
+    return target
+
+
 # ---------------------------------------------------------------------------- the SIMIND Jaszczak phantom
 
 def jaszak(io, out: Path) -> Path:
@@ -243,6 +298,7 @@ def main():
     from pytomography import io
     nema(io, out)
     jaszak(io, out)
+    ac225_nema(io, out)
 
 
 if __name__ == '__main__':

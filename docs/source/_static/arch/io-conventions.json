@@ -109,6 +109,7 @@
     "t_algorithms_measured",
     "t_fbp_spect",
     "t_ac225_dicom_recon",
+    "t_spect_mc_ac225",
     "t_CardiacReorientation"
    ]
   },
@@ -966,6 +967,7 @@
     "t_dualpeak",
     "t_starguide",
     "t_ac225_dicom_recon",
+    "t_spect_mc_ac225",
     "t_algorithms_measured",
     "t_fbp_spect",
     "t_spect_mc2",
@@ -2018,8 +2020,9 @@
   "t_pet_introduction": "PET introduction: list mode and sinograms",
   "t_plotting": "Plotting utilities",
   "t_siminddata": "SIMIND introduction",
-  "t_spect_mc": "Hybrid Monte Carlo (simulated)",
-  "t_spect_mc2": "Hybrid Monte Carlo (measured)",
+  "t_spect_mc": "Monte Carlo reconstruction (simulated Lu-177)",
+  "t_spect_mc2": "Monte Carlo reconstruction (measured Lu-177)",
+  "t_spect_mc_ac225": "Monte Carlo reconstruction (Ac-225, one image or two)",
   "t_starguide": "GE StarGuide",
   "t_uncertainty_pet": "PET uncertainty estimation",
   "t_uncertainty_spect": "Uncertainty estimation"

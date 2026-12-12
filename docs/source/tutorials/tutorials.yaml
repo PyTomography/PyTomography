@@ -72,21 +72,29 @@ sections:
     datasets:
     - SPECT/Lu177-PSMA-GEDisc
   - notebook: t_spect_mc
-    title: Hybrid Monte Carlo (simulated)
+    title: Monte Carlo reconstruction (simulated Lu-177)
     modality: SPECT
     data: SIMIND
     topic: Corrections
-    summary: Monte Carlo scatter estimated inside the reconstruction loop with SIMIND.
+    summary: Hybrid and full Monte Carlo system matrices with one or both photopeak windows, against the known truth.
     datasets:
     - SPECT/SIMIND-Jaszak
   - notebook: t_spect_mc2
-    title: Hybrid Monte Carlo (measured)
+    title: Monte Carlo reconstruction (measured Lu-177)
     modality: SPECT
     data: DICOM
     topic: Corrections
-    summary: The same hybrid approach on measured data.
+    summary: The same six Monte Carlo reconstructions of a measured NEMA phantom, compared at equal recovery.
     datasets:
     - SPECT/Lu177-NEMA-SymT2
+  - notebook: t_spect_mc_ac225
+    title: Monte Carlo reconstruction (Ac-225, one image or two)
+    modality: SPECT
+    data: DICOM
+    topic: Corrections
+    summary: Ac-225 as one image, or as two from two windows, the chain up to Bi-213 and Bi-213 onward.
+    datasets:
+    - SPECT/Ac225-NEMA-SymT2
   - notebook: t_starguide
     title: GE StarGuide
     modality: SPECT

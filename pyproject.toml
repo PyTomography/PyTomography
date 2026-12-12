@@ -39,6 +39,9 @@ dependencies = [
   # SPECT PSFs from Monte Carlo angular response functions (ARFs), from the camera tables of pytomography.io.SPECT.
   # Its fast NVIDIA engine is its extra: pip install "spectarf[cuda]" (the docs' Installation page)
   "spectarf>=0.1",
+  # Monte Carlo projection, back projection and PSF kernels on the GPU (pytomography.projectors.SPECT's Monte Carlo
+  # system matrices): github.com/lukepolson/spectmc
+  "spectmc>=0.2",
 ]
 
 [tool.hatch.metadata]

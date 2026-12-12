@@ -164,12 +164,12 @@ class MonteCarloHybridSPECTPoissonLogLikelihood(PoissonLogLikelihood):
         """The gradient of the log-likelihood with respect to the object, with the guards above.
 
         Args:
-            object (torch.Tensor): The object :math:`f`, [Lx, Ly, Lz] (the source of the simulation).
+            object (torch.Tensor): The object :math:`f`: the images of the simulation's sources, [source, Lx, Ly, Lz].
             subset_idx (int | None, optional): Subset index :math:`m`. Defaults to None: all the projections.
             norm_BP_subset_method (str, optional): Not used. Defaults to ``'subset_specific'``.
 
         Returns:
-            torch.Tensor: The gradient, [Lx, Ly, Lz].
+            torch.Tensor: The gradient, the object's shape.
         """
         proj_subset = self._get_projection_subset(self.projections, subset_idx)
         self._forward_with_additive_term(object, subset_idx)
