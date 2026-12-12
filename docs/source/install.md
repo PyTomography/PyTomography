@@ -24,7 +24,6 @@ Only some tutorials need these.
 |---|---|
 | PET and CT | parallelproj 2, from conda-forge: `conda install -c conda-forge parallelproj-core`. On a GPU, add the build for your CUDA, e.g. `"libparallelproj=*=cuda130*"`. |
 | Proton CT | CuPy for your CUDA: `pip install cupy-cuda12x` (CUDA 12) or `pip install cupy-cuda13x` (CUDA 13). |
-| spectarf on an NVIDIA GPU | `pip install "spectarf[cuda]" "nvidia-cuda-nvcc-cu12==12.8.*"`, or `==12.6.*` with PyTorch for CUDA 12.6. On the CPU, spectarf needs nothing more. |
 | SPECT Monte Carlo | [spectmc](https://github.com/lukepolson/spectmc): `pip install spectmc`, on an NVIDIA GPU with a CUDA build of PyTorch. Nothing else: its kernels compile at first use with PyTorch's own compiler. |
 
 :::{dropdown} Supported NVIDIA GPUs
@@ -40,22 +39,7 @@ Only some tutorials need these.
 | Pascal, Maxwell | GTX 10 and 900 series, P100, Tesla M40 | cu126 |
 
 On Windows, a plain `pip install torch` gives the CPU-only build. AMD (ROCm, on Linux) and Apple silicon (MPS) GPUs run
-PyTorch and PyTomography; spectarf's fast engine needs an NVIDIA GPU.
-:::
-
-:::{dropdown} spectarf: the command for your PyTorch's CUDA version
-
-Find the version with `python -c "import torch; print(torch.version.cuda)"`, then:
-
-| PyTorch's CUDA | Command |
-|---|---|
-| 13.0 or 12.8 | `pip install "spectarf[cuda]" "nvidia-cuda-nvcc-cu12==12.8.*"` |
-| 12.6 | `pip install "spectarf[cuda]" "nvidia-cuda-nvcc-cu12==12.6.*"` |
-| another 12.x | `pip install "spectarf[cuda]" "nvidia-cuda-nvcc-cu12==12.x.*"`, with your `x` (`12.8.*` for 12.9) |
-
-The second package keeps spectarf's CUDA compiler at 12.8 or older: the 12.9 compiler rejects one of its kernels
-(`nvvmError: ERROR_INVALID_IR`). On the CPU spectarf simulates a camera in about half an hour; on an RTX 5090 in about
-1.5 minutes. It keeps what it simulates in a cache, so later runs take seconds.
+PyTorch and PyTomography; spectmc (SPECT Monte Carlo and its PSF kernels) needs an NVIDIA GPU.
 :::
 
 :::{dropdown} parallelproj: if Python stops with `OMP: Error #15`

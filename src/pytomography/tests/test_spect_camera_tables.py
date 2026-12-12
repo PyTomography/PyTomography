@@ -1,5 +1,5 @@
-"""PyTomography's SPECT camera tables (Luke, 14 Oct 2026: PyTomography keeps the libraries of names and gives spectarf
-numbers): collimators by code, detectors by label, cameras by name, and collimator_psf reading the same table."""
+"""PyTomography's SPECT camera tables (Luke, 14 Oct 2026: PyTomography keeps the libraries of names and gives the
+simulation numbers): collimators by code, detectors by label, cameras by name, and collimator_psf reading the same table."""
 from __future__ import annotations
 
 import numpy as np
@@ -8,7 +8,7 @@ import pytest
 from pytomography.io import SPECT
 
 
-def test_a_collimator_code_gives_spectarfs_collimator_arguments():
+def test_a_collimator_code_gives_its_dimensions():
     he = SPECT.collimator('SY-HE')
     assert he == dict(hole_diameter=4.0, septal_thickness=2.0, hole_length=59.7, hole_shape='hex', rotated=True,
                       material='lead', code='SY-HE')

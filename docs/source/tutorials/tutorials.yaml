@@ -95,6 +95,14 @@ sections:
     summary: Ac-225 as one image, or as two from two windows, the chain up to Bi-213 and Bi-213 onward.
     datasets:
     - SPECT/Ac225-NEMA-SymT2
+  - notebook: t_spectmc_simulation
+    title: Simulating SPECT with spectmc
+    modality: SPECT
+    data: None
+    topic: Physics
+    summary: spectmc on its own, like SIMIND, a real CT as the patient - projections, energy spectra, the camera's angular response and PSFs.
+    datasets:
+    - SPECT/Lu177-NEMA-SymT2
   - notebook: t_starguide
     title: GE StarGuide
     modality: SPECT
@@ -104,11 +112,11 @@ sections:
     datasets:
     - SPECT/Tc99m-NEMA-Starguide
   - notebook: t_arf_psf
-    title: PSFs from angular response functions
+    title: PSFs from the camera's Monte Carlo response
     modality: SPECT
     data: DICOM
     topic: Physics
-    summary: The collimator and detector simulated once, the PSF at any distance, and what each camera parameter changes.
+    summary: The camera simulated once by spectmc, its angular response, the PSF at any distance, and what each camera parameter changes.
     datasets:
     - SPECT/Ac225-NEMA-SymT2
   - notebook: t_ac225_simind_recon
@@ -116,7 +124,7 @@ sections:
     modality: SPECT
     data: SIMIND
     topic: Physics
-    summary: Alpha-emitter imaging with PSFs from Monte Carlo ARFs (spectarf), penetration and collimator scatter included.
+    summary: Alpha-emitter imaging with PSFs simulated by spectmc, penetration and collimator scatter included.
     datasets:
     - SPECT/SIMIND-Jaszak
   - notebook: t_ac225_dicom_recon
@@ -124,7 +132,7 @@ sections:
     modality: SPECT
     data: DICOM
     topic: Physics
-    summary: The same ARF PSFs on a measured Symbia T2 scan with a non-circular orbit.
+    summary: The same Monte Carlo PSFs on a measured Symbia T2 scan with a non-circular orbit.
     datasets:
     - SPECT/Ac225-NEMA-SymT2
   - notebook: t_ac225_dualpeak

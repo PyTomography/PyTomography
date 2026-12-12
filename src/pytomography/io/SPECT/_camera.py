@@ -2,14 +2,12 @@
 
 PyTomography keeps the tables (``pytomography/data``: ``collimators.csv``, ``detectors.csv``, ``cameras.json``; the
 docs' "SPECT parameters" page lists them all) and returns plain numbers in PyTomography's units: lengths in mm and
-energies in keV, with no unit suffixes in the names (the docs' Conventions page). spectarf's PyTomography adapter
-turns them into its camera model, for angular response functions::
+energies in keV, with no unit suffixes in the names (the docs' Conventions page). The Monte Carlo system matrices and
+PSF kernels give them to spectmc, as its camera (:func:`pytomography.utils.monte_carlo.monte_carlo_camera`)::
 
-    from spectarf.pytomography import camera_model
-    collimator = io.SPECT.collimator('SY-HE')
-    detector = io.SPECT.detector('NaI-9.5mm')
-    camera = io.SPECT.camera('Siemens Symbia T')
-    stack, response = camera_model(collimator, detector, camera)
+    camera = dict(collimator=io.SPECT.collimator('SY-HE'), detector=io.SPECT.detector('NaI-9.5mm'),
+                  camera=io.SPECT.camera('Siemens Symbia T'))
+    psf = SPECTMonteCarloPSFTransform('Ac-225 + daughters', proj_meta.energy_windows[3], lines=[440.44], **camera)
 """
 from __future__ import annotations
 import csv
@@ -56,7 +54,7 @@ def collimators() -> tuple[dict, ...]:
 def detectors() -> tuple[dict, ...]:
     """Every detector label of PyTomography's table: the crystal, ``crystal_thickness`` (mm) and its material, the
     cover (``cover_thickness``, mm) and the backscatter behind the crystal (``backscatter_thickness``, mm), the
-    materials as spectarf names them, and source.
+    materials as spectmc names them, and source.
 
     Returns:
         tuple[dict, ...]: The rows.
@@ -94,33 +92,13 @@ def _not_found(what: str, name: str, names) -> KeyError:
     return KeyError(f'no {what} {name!r} in PyTomography\'s table{hint} Every {what} is listed at {PARAMETERS_PAGE}')
 
 
-@functools.lru_cache(maxsize=None)
-def _spectarf_cannot_model(hole_shape: str) -> bool:
-    """Whether the installed spectarf cannot model holes of this shape (spectarf 0.1 implements hexagonal holes only).
-    False when it can, and when spectarf is not installed or is laid out in a way this check does not know: spectarf
-    then says so itself."""
-    try:
-        from spectarf.geometry.layers import layer_stack
-        from spectarf.pytomography import camera_model
-    except ImportError:
-        return False
-    name = {'square': 'rect', 'circular': 'circ'}.get(hole_shape, hole_shape)  # spectarf's names for them
-    try:
-        stack, _ = camera_model(dict(_parallel_collimator('SY-HE'), hole_shape=name), detector('NaI-9.5mm'),
-                                camera('Siemens Symbia T'))
-        layer_stack(stack)
-    except (ValueError, NotImplementedError):
-        return True
-    return False
-
-
 def collimator(code: str, material: str = 'lead') -> dict:
     """A parallel-hole collimator's dimensions, from its code (SIMIND's; e.g. ``'SY-HE'``, the Siemens Symbia high
     energy collimator).
 
     Args:
         code (str): The collimator's code (any case). Every code is listed on the docs' "SPECT parameters" page.
-        material (str, optional): The septa's material, as spectarf names it (e.g. ``'lead'``, ``'tungsten'``).
+        material (str, optional): The septa's material, as spectmc names it (e.g. ``'lead'``, ``'tungsten'``).
             Defaults to ``'lead'``.
 
     Returns:
@@ -133,20 +111,20 @@ def collimator(code: str, material: str = 'lead') -> dict:
         ValueError: The collimator is not a parallel-hole collimator (e.g. a fan beam).
 
     Warns:
-        UserWarning: The collimator's holes are square or circular, which the installed spectarf cannot model (spectarf
-            0.1 implements hexagonal holes only), so it cannot make the collimator's angular response functions.
+        UserWarning: The collimator's holes are square or circular, which spectmc cannot model (it implements hexagonal
+            holes only), so neither its Monte Carlo nor its PSF kernels can use this collimator.
     """
     dimensions = _parallel_collimator(code, material)
-    if dimensions['hole_shape'] != 'hex' and _spectarf_cannot_model(dimensions['hole_shape']):
-        warnings.warn(f'{dimensions["code"]} has {dimensions["hole_shape"]} holes, which spectarf does not support: it '
-                      'models hexagonal holes only, so it cannot make angular response functions (ARFs) for this '
-                      'collimator. Use its Gaussian PSF instead: transforms.SPECT.SPECTPSFTransform(io.SPECT.'
+    if dimensions['hole_shape'] != 'hex':
+        warnings.warn(f'{dimensions["code"]} has {dimensions["hole_shape"]} holes, which spectmc does not support: it '
+                      'models hexagonal holes only, so it cannot simulate this collimator or make its PSF kernels. Use '
+                      'its Gaussian PSF instead: transforms.SPECT.SPECTPSFTransform(io.SPECT.'
                       f'collimator_psf({dimensions["code"]!r}, photon_energy))', stacklevel=2)
     return dimensions
 
 
 def _parallel_collimator(code: str, material: str = 'lead') -> dict:
-    """:func:`collimator`'s table lookup, without its note about spectarf (for the Gaussian PSF, which needs none)."""
+    """:func:`collimator`'s table lookup, without its note about spectmc (for the Gaussian PSF, which needs none)."""
     rows = {r['code'].upper(): r for r in collimators()}
     row = rows.get(code.strip().upper())
     if row is None:
