@@ -38,7 +38,7 @@ dependencies = [
   "numba>=0.59",
   # SPECT Monte Carlo on the GPU: projection, back projection, PSF kernels, spectra and camera responses for the Monte
   # Carlo system matrices and SPECTMonteCarloPSFTransform: github.com/lukepolson/spectmc
-  "spectmc>=0.2",
+  "spectmc>=0.3",
 ]
 
 [tool.hatch.metadata]
