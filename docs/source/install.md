@@ -24,7 +24,7 @@ Only some tutorials need these.
 |---|---|
 | PET and CT | parallelproj 2, from conda-forge: `conda install -c conda-forge parallelproj-core`. On a GPU, add the build for your CUDA, e.g. `"libparallelproj=*=cuda130*"`. |
 | Proton CT | CuPy for your CUDA: `pip install cupy-cuda12x` (CUDA 12) or `pip install cupy-cuda13x` (CUDA 13). |
-| SPECT Monte Carlo | [spectmc](https://github.com/lukepolson/spectmc): `pip install spectmc`, on an NVIDIA GPU with a CUDA build of PyTorch. Nothing else: its kernels compile at first use with PyTorch's own compiler. To use it on its own as a simulator (energy spectra, projections, phantoms, its physics data), see [spectmc's documentation](https://github.com/lukepolson/spectmc). |
+| SPECT Monte Carlo | [spectmc](https://github.com/PyTomography/spectmc): `pip install spectmc`, on an NVIDIA GPU with a CUDA build of PyTorch. Nothing else: its kernels compile at first use with PyTorch's own compiler. To use it on its own as a simulator (energy spectra, projections, phantoms, its physics data), see [spectmc's documentation](https://github.com/PyTomography/spectmc). |
 
 :::{dropdown} Supported NVIDIA GPUs
 

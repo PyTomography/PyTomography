@@ -37,7 +37,7 @@ dependencies = [
   "pandas>=2.2",
   "numba>=0.59",
   # SPECT Monte Carlo on the GPU: projection, back projection, PSF kernels, spectra and camera responses for the Monte
-  # Carlo system matrices and SPECTMonteCarloPSFTransform: github.com/lukepolson/spectmc
+  # Carlo system matrices and SPECTMonteCarloPSFTransform: github.com/PyTomography/spectmc
   "spectmc>=0.3",
 ]
 
