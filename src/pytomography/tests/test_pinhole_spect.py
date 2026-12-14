@@ -189,8 +189,9 @@ def test_exact_adjoint_across_physics_and_caching(shape, doi_correction, cache_v
 def test_cached_and_streaming_modes_match_exactly():
     sm_cached, f, g = _tiny_single_pinhole(with_attenuation=True, doi_correction=True, cache_views=True)
     sm_stream, _, _ = _tiny_single_pinhole(with_attenuation=True, doi_correction=True, cache_views=False)
-    torch.testing.assert_close(sm_cached.forward(f), sm_stream.forward(f), rtol=1e-6, atol=1e-7)
-    torch.testing.assert_close(sm_cached.backward(g), sm_stream.backward(g), rtol=1e-6, atol=1e-7)
+    # single precision: the two modes add the same terms in a different order (a few 1e-6 apart on CUDA)
+    torch.testing.assert_close(sm_cached.forward(f), sm_stream.forward(f), rtol=1e-5, atol=1e-6)
+    torch.testing.assert_close(sm_cached.backward(g), sm_stream.backward(g), rtol=1e-5, atol=1e-6)
 
 
 def test_double_precision_adjoint_to_machine_precision():

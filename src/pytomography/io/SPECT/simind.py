@@ -77,7 +77,7 @@ def _radii(radii_file, n_views: int, Lr: int) -> np.ndarray:
     The file has one line per view, in acquisition order. SIMIND writes two columns (index 42 negative, the
     auto-contour orbit): the distance from the rotation axis to the detector surface in cm, and the centre of
     rotation in pixels from the edge of the projection (half the matrix size, the centre of the projections). The
-    files SIMIND reads (its third argument, as :mod:`pytomography.utils.simind_mc` writes them) may hold the distances
+    files SIMIND reads (its third argument) may hold the distances
     alone.
     """
     name = os.path.basename(radii_file)
@@ -150,7 +150,7 @@ def read_simind(headers, energy_window: int | None = None, *, weights: Sequence[
         radii_file (str, optional): SIMIND's ``.cor`` file of a non-circular orbit, as SIMIND writes it: one line per
             view, in acquisition order, with the distance from the rotation axis to the detector surface in cm (read
             as mm), and the centre of rotation in pixels, which must be the centre of the projections (files with the
-            distances alone, as :mod:`pytomography.utils.simind_mc` writes them for SIMIND, are read too). Defaults
+            distances alone, as SIMIND reads them, are read too). Defaults
             to None: the orbit file the header names, next to it, if it names one; else the header's radius for every
             view.
 

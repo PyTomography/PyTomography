@@ -20,7 +20,7 @@ Every argument, attribute and table value is in these units, and names never car
 
 * **Gaussians are given by their FWHM** (`fwhm`, `fwhm_r`, `fwhm_theta`, ...), never by a standard deviation. `n_sigmas`
   and `N_sigmas` only set how far a kernel reaches.
-* **A reconstruction is in the units the system matrix makes it.** With SPECT kernels in counts per decay (spectarf's,
+* **A reconstruction is in the units the system matrix makes it.** With SPECT kernels in counts per decay (spectmc's,
   weighted by the photons per decay), an image is in decays during one view; divide by the view's duration
   (`proj_meta.frame_duration`, s) for Bq.
 * **Exceptions**, each stated in its docstring:
