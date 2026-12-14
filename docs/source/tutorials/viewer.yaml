@@ -242,6 +242,18 @@ tutorials:
     - {name: KEM, label: "KEM 50, kernel from the PET intensities", kind: spect, array: recon_kem, affine: object_meta.affine, units: counts, scale_group: recon}
     - {name: DeepKEM, label: "KEM 50, deep-learned kernel", kind: spect, array: recon_deep_kem, affine: object_meta.affine, units: counts, scale_group: recon}
 
+  t_pinhole_spark:
+    title: Triple line source mouse phantom, Cubresa Spark (GATE)
+    description: Single-pinhole Tc-99m, OSEM with attenuation and the crystal's resolution, next to STIR's reconstruction
+    credit: GATE simulation by M. Strugari, from STIR's test pack (Apache 2.0)
+    # the capillaries run past both ends of the grid, so its first and last four slices hold their activity from outside
+    # it (in STIR's image too): every layer leaves them out
+    layers:
+    - {name: Attenuation, kind: mu, array: attenuation_map, affine: object_meta.affine, units: 1/mm, slices: [":", ":", "4:116"]}
+    - {name: OSEM, label: PyTomography OSEM 10 × 7, kind: spect, array: recon, affine: object_meta.affine, units: counts, range: [0, p99.98], slices: [":", ":", "4:116"]}
+    - {name: OSEM1x7, label: PyTomography OSEM 1 × 7, kind: spect, array: recon_1x7, affine: object_meta.affine, units: counts, range: [0, p99.98], scale_group: one, slices: [":", ":", "4:116"]}
+    - {name: STIR, label: "STIR's OSEM 1 × 7", kind: spect, array: recon_stir, affine: object_meta.affine, units: counts, range: [0, p99.98], scale_group: one, slices: [":", ":", "4:116"]}
+
   # ---------- PET ----------
   # The GATE tutorials show the phantom's MR on their own grid: read_gate placed the grid on it (the dataset registry),
   # and .on() averages the 0.4 mm MR over each 2 mm voxel, so the viewer gets 6 MB instead of 540 MB.
