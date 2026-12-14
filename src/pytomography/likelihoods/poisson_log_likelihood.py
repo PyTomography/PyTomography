@@ -4,7 +4,6 @@ from typing import Callable
 import pytomography
 import torch
 from .likelihood import Likelihood, _rows_per_block
-from pytomography.transforms.SPECT import AdditiveTermTransform
 
 class PoissonLogLikelihood(Likelihood):
     r"""The Poisson log-likelihood :math:`L(g|f) = \sum_i g_i \ln(Hf+s)_i - (Hf+s)_i` (up to terms without :math:`f`).
@@ -36,6 +35,13 @@ class PoissonLogLikelihood(Likelihood):
         ) -> torch.Tensor:
         r"""The gradient :math:`\nabla_f L(g|f) = H_m^T \left(g_m / (H_m f + s_m)\right) - H_m^T 1` over subset :math:`m`.
 
+        A bin in which no counts are expected, :math:`(H_m f + s_m)_i = 0`, is left out (its ratio is set to 1, which
+        cancels against :math:`H_m^T 1`): the model says nothing can be counted there, so counts measured there (stray
+        background, or the noise of a Monte Carlo forward projection that happened to predict none) cannot be explained
+        by changing :math:`f`, and their ratio would be infinite. With an exact projector such a bin back projects to
+        nothing either way. A system matrix with a ``ratio_limit`` (the Monte Carlo ones, whose forward projection is
+        noisy) also has the ratio capped at that value.
+
         Args:
             object (torch.Tensor): The object :math:`f`, [Lx, Ly, Lz].
             subset_idx (int | None, optional): Subset index :math:`m`. Defaults to None: all the projections.
@@ -53,7 +59,9 @@ class PoissonLogLikelihood(Likelihood):
             # subset holds two arrays of its size (the data and the expected projections) rather than three
             rows = _rows_per_block(FP)
             for start in range(0, FP.shape[0], rows):
-                proj_subset[start:start + rows].div_(FP[start:start + rows] + pytomography.delta)
+                block, expected = proj_subset[start:start + rows], FP[start:start + rows]
+                block.div_(expected + pytomography.delta)
+                block[expected < pytomography.delta] = 1      # no counts expected: the bin is left out (see above)
             ratio = proj_subset
         else:
             # computed in the memory of the denominator (a new tensor) when the shapes allow
@@ -62,7 +70,16 @@ class PoissonLogLikelihood(Likelihood):
                 ratio = torch.div(proj_subset, ratio, out=ratio)
             else:
                 ratio = proj_subset / ratio
+            if ratio.shape == FP.shape:
+                rows = _rows_per_block(FP)
+                for start in range(0, FP.shape[0], rows):
+                    ratio[start:start + rows][FP[start:start + rows] < pytomography.delta] = 1
+            else:
+                ratio = torch.where(FP < pytomography.delta, torch.ones_like(ratio), ratio)
         del proj_subset
+        limit = getattr(self.system_matrix, 'ratio_limit', None)
+        if limit is not None:    # a system matrix whose forward projection is noisy (Monte Carlo) bounds the ratio
+            ratio.clamp_(max=float(limit))
         return self.system_matrix.backward(ratio, subset_idx) - norm_BP
     
     def compute_gradient_ff(
@@ -145,45 +162,3 @@ class PoissonLogLikelihood(Likelihood):
             input = self.system_matrix.forward(input, subset_idx)
             return -input * proj_subset / (FP + pytomography.delta)**2
         return operator
-    
-class MonteCarloHybridSPECTPoissonLogLikelihood(PoissonLogLikelihood):
-    """The Poisson log-likelihood for :class:`~pytomography.projectors.SPECT.MonteCarloHybridSPECTSystemMatrix`.
-
-    Its gradient guards against the noise of the Monte Carlo forward projection: where the simulation predicts no
-    counts but some were measured, the ratio of measured to expected counts is left out, and the ratio is clipped at
-    1000. If the system matrix has an :class:`~pytomography.transforms.SPECT.AdditiveTermTransform`, its additive term
-    is scaled by the mean ratio at every gradient (and the new value printed). The arguments are those of
-    :class:`PoissonLogLikelihood`.
-    """
-    def compute_gradient(
-        self,
-        object: torch.Tensor,
-        subset_idx: int | None = None,
-        norm_BP_subset_method: str = 'subset_specific'
-        ) -> torch.Tensor:
-        """The gradient of the log-likelihood with respect to the object, with the guards above.
-
-        Args:
-            object (torch.Tensor): The object :math:`f`: the images of the simulation's sources, [source, Lx, Ly, Lz].
-            subset_idx (int | None, optional): Subset index :math:`m`. Defaults to None: all the projections.
-            norm_BP_subset_method (str, optional): Not used. Defaults to ``'subset_specific'``.
-
-        Returns:
-            torch.Tensor: The gradient, the object's shape.
-        """
-        proj_subset = self._get_projection_subset(self.projections, subset_idx)
-        self._forward_with_additive_term(object, subset_idx)
-        mask_bad = (self.projections_predicted < pytomography.delta)*(proj_subset > pytomography.delta)
-        ratio = (~mask_bad * proj_subset + pytomography.delta) / (self.projections_predicted + pytomography.delta)
-        ratio[ratio>1000] = 1000 # clip to prevent MC noise causing instability
-        norm_BP = self._get_normBP(subset_idx)
-        # Look for AdditiveTermTransform in System Matrix proj2proj transforms and update self.additive_term within that transform if estimate_background is true
-        for transform in self.system_matrix.proj2proj_transforms:
-            if isinstance(transform, AdditiveTermTransform):
-                transform.additive_term = transform.additive_term * ratio.sum() / (ratio*0+1).sum() 
-                print(f'Updated additive term to {transform.additive_term}')
-        return self.system_matrix.backward(ratio, subset_idx) - norm_BP
-    
-            
-        
-        

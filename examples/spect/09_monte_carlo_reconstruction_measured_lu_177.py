@@ -24,7 +24,7 @@ import pytomography
 from pytomography import io
 from pytomography.algorithms import OSEM
 from pytomography.callbacks import Callback
-from pytomography.likelihoods import MonteCarloHybridSPECTPoissonLogLikelihood
+from pytomography.likelihoods import PoissonLogLikelihood
 from pytomography.projectors.SPECT import MonteCarloHybridSPECTSystemMatrix, MonteCarloSPECTSystemMatrix
 from pytomography.transforms.SPECT import CutOffTransform
 
@@ -84,7 +84,7 @@ for method, SystemMatrix in SYSTEM_MATRIX.items():
         data = torch.stack([projections[w] for w in used])            # [window, view, r, z]
         keep = EveryIteration(N_SUBSETS)
         start = time.perf_counter()
-        OSEM(MonteCarloHybridSPECTPoissonLogLikelihood(system_matrix, data))(
+        OSEM(PoissonLogLikelihood(system_matrix, data))(
             n_iters=ITERATIONS[method], n_subsets=N_SUBSETS, callback=keep)
         timing[name] = time.perf_counter() - start
         images[name] = (torch.stack(keep.images)[:, 0] / seconds_per_view / voxel_mL * 1000).numpy()   # MBq s per voxel -> kBq/mL

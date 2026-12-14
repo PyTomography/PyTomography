@@ -87,6 +87,9 @@ class _MonteCarloSPECTSystemMatrix(SPECTSystemMatrix):
             angles_deg=(angles + 180.0) % 360.0, radii_mm=np.asarray(proj_meta.radii, np.float64),
             density=self.density, voxel_mm=float(object_meta.dr[0]))
         self.n_events = float(n_events)
+        #: PoissonLogLikelihood caps measured / expected counts at this: the expected counts are a simulation with its
+        #: own noise, and a bin it happens to predict far too low would otherwise dominate an update
+        self.ratio_limit = 1000.0
 
     @property
     def sources(self) -> list[str]:

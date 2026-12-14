@@ -114,7 +114,6 @@
         { name: "PoissonLogLikelihood", tags: ["emission"], what: "Counts: ∇L = Hᵀ(g / (Hf + s)) − Hᵀ1. With projections=None it is list mode: each event counts once.", sig: "PoissonLogLikelihood(system_matrix, projections=None, additive_term=None, additive_term_variance_estimate=None)", code: "likelihood = PoissonLogLikelihood(system_matrix, photopeak, additive_term=scatter)", api: API + "likelihoods/poisson_log_likelihood/index.html", tut: [T("DICOM Introduction", "t_dicomdata"), T("Filtered back projection (SPECT)", "t_fbp_spect")] },
         { name: "NegativeMSELikelihood", tags: ["any"], what: "Least squares: ∇L = α Hᵀ(g − Hf − s).", sig: "NegativeMSELikelihood(system_matrix, projections=None, additive_term=None, scaling_constant=1.0)", api: API + "likelihoods/mse_objective/index.html", tut: [T("Write your own system matrix", "t_examplesystemmatrix")] },
         { name: "SARTWeightedNegativeMSELikelihood", tags: ["CT"], what: "Least squares weighted by each ray's length, H1; SART builds it for you.", sig: "SARTWeightedNegativeMSELikelihood(system_matrix, projections, additive_term=None)", api: API + "likelihoods/mse_objective/index.html", tut: [T("Micro-CT", "t_CT_microct")] },
-        { name: "MonteCarloHybridSPECTPoissonLogLikelihood", tags: ["SPECT"], what: "Poisson, with the Monte Carlo scatter estimate refreshed as the image improves.", api: API + "likelihoods/poisson_log_likelihood/index.html", tut: [T("Hybrid Monte Carlo (SIMIND data)", "t_spect_mc")] },
       ],
     },
     data: {
