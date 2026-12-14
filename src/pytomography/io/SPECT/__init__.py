@@ -11,7 +11,9 @@ Readers:
 * :func:`read_dicom`: a DICOM NM file of a dual-head camera (Siemens, GE, Mediso...);
 * :func:`read_dicom_beds`: several bed positions, and :func:`stitch_beds` to join their reconstructions;
 * :func:`read_starguide`: the head files of a GE StarGuide acquisition;
-* :func:`read_simind`: SIMIND Monte Carlo projections.
+* :func:`read_simind`: SIMIND Monte Carlo projections;
+* :func:`read_stir_pinhole` and :func:`read_stir_pinhole_geometry`: STIR ``PinholeSPECTUB`` single- and
+  multi-pinhole geometry and Interfile projections.
 
 For the system matrix and the corrections:
 
@@ -29,5 +31,6 @@ Attenuation maps and masks come from :func:`pytomography.io.attenuation_map` and
 from .dicom import read_dicom, read_dicom_beds, stitch_beds
 from .starguide import read_starguide
 from .simind import read_simind, simind_psf
+from .pinhole import read_stir_pinhole, read_stir_pinhole_geometry, read_stir_interfile_volume
 from ._energy import energy_window_scatter, collimator_psf, fov_mask
 from ._camera import collimator, detector, camera, collimators, detectors, cameras
