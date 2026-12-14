@@ -150,7 +150,7 @@ DATASETS = {
     "SPECT/Lu177-NEMA-SymT2": {
         "title": "Lu-177 NEMA IQ phantom on a Siemens Symbia T2, with CT and the scanner's reconstruction",
         **_SPECT_2025_DATASET,
-        "tutorials": ["t_dicomdata", "t_algorithms", "t_dualpeak", "t_spect_mc2", "t_spectmc_simulation", "t_algorithms_measured",
+        "tutorials": ["t_dicomdata", "t_algorithms", "t_dualpeak", "t_spect_mc2", "t_algorithms_measured",
                       "t_fbp_spect"],
         "parts": [
             {"kind": "zip_range", **_SPECT_2025, "prefix": "SPECT/Lu177-NEMA-SymT2/",

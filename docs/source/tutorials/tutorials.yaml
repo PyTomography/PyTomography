@@ -98,15 +98,6 @@ sections:
     thumbnail: 1
     datasets:
     - SPECT/Ac225-NEMA-SymT2
-  - notebook: t_spectmc_simulation
-    title: Simulating SPECT with spectmc
-    modality: SPECT
-    data: None
-    topic: Physics
-    summary: spectmc on its own, like SIMIND, a real CT as the patient - energy spectra, projections photon by photon and their components, then the camera's ARF and a whole acquisition.
-    thumbnail: 1
-    datasets:
-    - SPECT/Lu177-NEMA-SymT2
   - notebook: t_starguide
     title: GE StarGuide
     modality: SPECT
