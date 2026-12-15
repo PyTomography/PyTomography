@@ -34,6 +34,7 @@ docs lists every dataset.
 | [`spect/18_filtered_back_projection_spect.py`](spect/18_filtered_back_projection_spect.py) | Filtered back projection of a Lu-177 NEMA phantom scan, with Chang's attenuation correction, next to OSEM. [Tutorial](https://pytomography.readthedocs.io/en/latest/notebooks/t_fbp_spect.html) |
 | [`spect/19_cgls_on_a_patient.py`](spect/19_cgls_on_a_patient.py) | Conjugate gradients for least squares on a two-bed Lu-177 PSMA patient, beside OSEM: the exact transpose it needs, when to stop, a diagonal preconditioner, weighted least squares, and its negative values. [Tutorial](https://pytomography.readthedocs.io/en/latest/notebooks/t_cgls.html) |
 | [`spect/20_kernel_em_with_a_pet_prior.py`](spect/20_kernel_em_with_a_pet_prior.py) | Lu-177 SPECT of the Zubal phantom reconstructed with kernels from a Ga-68 PET image: one from its intensities, one learned by a 3D U-Net, beside MLEM. [Tutorial](https://pytomography.readthedocs.io/en/latest/notebooks/t_kernel_deep_kernel_spect_recon.html) |
+| [`spect/21_pinhole_spect_cubresa_spark.py`](spect/21_pinhole_spect_cubresa_spark.py) | A single-pinhole preclinical scan of three Tc-99m line sources, simulated in GATE, reconstructed with OSEM and checked against STIR's reconstruction of the same data. [Tutorial](https://pytomography.readthedocs.io/en/latest/notebooks/t_pinhole_spark.html) |
 
 ## PET
 
