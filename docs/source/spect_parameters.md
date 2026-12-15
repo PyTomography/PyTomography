@@ -4,7 +4,7 @@ html_theme.sidebar_secondary.remove: true
 
 # SPECT parameters
 
-<p class="pt-par-lede">The collimators, detectors and cameras PyTomography knows by name. Each call returns plain numbers, which spectarf takes to make the angular response functions of a PSF (<a href="notebooks/t_arf_psf.html">ARF tutorial</a>).</p>
+<p class="pt-par-lede">The collimators, detectors and cameras PyTomography knows by name. Each call returns plain numbers, which spectmc takes to simulate the camera: its Monte Carlo and its PSF kernels (<a href="notebooks/t_arf_psf.html">PSF tutorial</a>).</p>
 
 ```python
 from pytomography.io import SPECT

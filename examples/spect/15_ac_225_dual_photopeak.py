@@ -23,9 +23,8 @@ from pytomography.projectors import ExtendedSystemMatrix
 from pytomography.projectors.SPECT import SPECTSystemMatrix
 from pytomography.algorithms import OSEM
 from pytomography.likelihoods import PoissonLogLikelihood
-from pytomography.transforms.SPECT import SPECTAttenuationTransform
+from pytomography.transforms.SPECT import SPECTAttenuationTransform, SPECTMonteCarloPSFTransform
 from pytomography.transforms.shared import GaussianFilter
-from spectarf.pytomography import camera_model, generate_arfs, psf_transform
 
 path = DATA / 'SPECT' / 'Ac225-NEMA-SymT2'
 files_CT = [os.path.join(path, 'CT', file) for file in os.listdir(path / 'CT')]
@@ -49,16 +48,11 @@ for name, peak, scatter in [('218 keV', photopeak218, scatter218), ('440 keV', p
 collimator = io.SPECT.collimator('SY-HE')            # the Symbia high energy collimator
 detector = io.SPECT.detector('NaI-9.5mm')            # 3/8 inch NaI(Tl), its cover and backscatter
 camera = io.SPECT.camera('Siemens Symbia T')          # energy resolution model and intrinsic resolution
-stack, response = camera_model(collimator, detector, camera)   # spectarf's camera from these numbers
 
 # %% The system matrices
-# spectarf's kernels are per photon of the peak's energy (branching ratio 1.0): weight them by each gamma's
-# photons per Ac-225 decay, its daughters in equilibrium (DDEP): Fr-221's 218 keV, Bi-213's 440 keV
-branching_ratio = {0: 0.1142, 3: 0.2610}   # by photopeak index
-
-def system_matrix_for(peak):
-    arfs = generate_arfs(stack, response, proj_meta, peak=peak)
-    psf = psf_transform([(arfs['P'], branching_ratio[peak])])   # absolute kernels, in counts per decay
+def system_matrix_for(peak, line_keV):
+    psf = SPECTMonteCarloPSFTransform('Ac-225 + daughters', windows[peak], lines=[line_keV],   # counts per Ac-225 decay
+                                      collimator=collimator, detector=detector, camera=camera)
     attenuation_map = io.attenuation_map(files_CT, object_meta, energy=windows[peak].photon_energy)
     return SPECTSystemMatrix(
         obj2obj_transforms=[SPECTAttenuationTransform(attenuation_map=attenuation_map), psf],
@@ -67,8 +61,8 @@ def system_matrix_for(peak):
         proj_meta=proj_meta,
     )
 
-system_matrix218 = system_matrix_for(0)
-system_matrix440 = system_matrix_for(3)
+system_matrix218 = system_matrix_for(0, 218.12)   # Fr-221's gamma ray
+system_matrix440 = system_matrix_for(3, 440.44)   # Bi-213's
 
 system_matrix = ExtendedSystemMatrix(system_matrices=[system_matrix218, system_matrix440])
 photopeak = torch.stack([photopeak218, photopeak440])

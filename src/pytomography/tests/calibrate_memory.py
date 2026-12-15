@@ -390,26 +390,6 @@ def case_sss_tof_torch_split(scale):
     return _sss_case(scale, 3, fused=False)
 
 
-def case_simind(scale):
-    """Monte Carlo hybrid OSEM with SIMIND, one iteration of 2 subsets (Tc-99m, 128^3, 60 views, 2 processes, 1e6
-    photons): also measures SIMIND's own memory, which the estimate assumes (SIMIND_PROCESS_BYTES)."""
-    import shutil
-    if not shutil.which('simind'):
-        raise RuntimeError('SIMIND is not on the PATH')
-    from pytomography.projectors.SPECT import MonteCarloHybridSPECTSystemMatrix
-    object_meta, proj_meta = _spect_metas(scale, n_views=60)
-    sm = MonteCarloHybridSPECTSystemMatrix(object_meta, proj_meta, n_events=int(1e6), n_parallel=2, obj2obj_transforms=[],
-                                           proj2proj_transforms=[], attenuation_map_140keV=0.15 * torch.rand(object_meta.shape),
-                                           energy_window_params=['126,154,0'], primary_window_idx=0, isotope_names=['tc99m'],
-                                           isotope_ratios=[1.0], collimator_type='SY-LEHR', crystal_thickness=9.5,
-                                           cover_thickness=1.0, backscatter_thickness=50.0, energy_resolution_140keV=9.0)
-    from pytomography.algorithms import OSEM
-    from pytomography.likelihoods import MonteCarloHybridSPECTPoissonLogLikelihood
-    projections = torch.poisson(10 * torch.rand(proj_meta.shape)).to(pytomography.device)
-    algorithm = OSEM(MonteCarloHybridSPECTPoissonLogLikelihood(sm, projections))
-    return algorithm.estimate_memory(n_subsets=2), lambda: algorithm(n_iters=1, n_subsets=2)
-
-
 CASES = {name[5:].replace('_', '-'): f for name, f in sorted(globals().items()) if name.startswith('case_')}
 
 

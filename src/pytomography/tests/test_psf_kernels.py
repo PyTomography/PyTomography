@@ -1,5 +1,5 @@
 """SPECTKernelPSFTransform: arbitrary 2D kernels per plane distance (ARF decision 1, 14 Oct 2026: the PSF transform
-lives in PyTomography, spectarf makes the kernels). Back projection is the transpose for kernels with no symmetry, the
+lives in PyTomography, spectmc makes the kernels). Back projection is the transpose for kernels with no symmetry, the
 FFT convolution is a direct one, the kernel axes run along r and z, the distances are the planes', a distance grid
 interpolates them, and Gaussian kernels give SPECTPSFTransform's projections."""
 from __future__ import annotations

@@ -1,7 +1,7 @@
-"""A SPECT PSF from arbitrary 2D kernels, one per distance from the collimator, e.g. made from angular response
-functions (ARFs) by spectarf."""
+"""A SPECT PSF from arbitrary 2D kernels, one per distance from the collimator, e.g. the camera's response to a point
+in air simulated by spectmc (:class:`SPECTMonteCarloPSFTransform`)."""
 from __future__ import annotations
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 import numpy as np
 import torch
 import pytomography
@@ -51,14 +51,15 @@ class SPECTKernelPSFTransform(Transform):
     kernels, the true transpose of :meth:`forward`. Both are computed by FFT with zero padding to at least
     :math:`n + k - 1`, so nothing wraps.
 
-    The kernels come from ``kernels``, a function of the plane distances: spectarf's kernels from angular response
-    functions (``spectarf.pytomography``), a measured PSF, or any model. It is called once, in :meth:`configure`.
+    The kernels come from ``kernels``, a function of the plane distances: spectmc's simulated response of the camera
+    (``spectmc.psf_kernels``, which :class:`SPECTMonteCarloPSFTransform` calls), a measured PSF, or any model. It is
+    called once, in :meth:`configure`.
 
     * Distances: the distance of a plane from the collimator face (:func:`~pytomography.utils.get_distance` of the
       view's radius) plus ``front_cover``, in mm.
     * Axes: a kernel's first axis runs along r (the rotated object's second axis, the projection's transaxial axis) and
       its second along z; its centre, element ``(k_r // 2, k_z // 2)``, is the plane's own position.
-    * Scale: the kernels as given (spectarf's are counts per emitted photon, so a reconstruction is in emitted photons);
+    * Scale: the kernels as given (spectmc's are counts per decay, so a reconstruction is in decays);
       ``normalize=True`` scales each kernel to sum to one, the scale of :class:`SPECTPSFTransform`'s Gaussian.
 
     Non-circular orbits put every view's planes at different distances. While the distances of all the views number at
@@ -96,9 +97,9 @@ class SPECTKernelPSFTransform(Transform):
         clipped_fraction (np.ndarray): The clipped share of each kernel.
 
     Example:
-        A kernel function from spectarf's ARFs, then the transform in a system matrix (see the ARF tutorial)::
+        A kernel function from spectmc, then the transform in a system matrix (see the PSF tutorial)::
 
-            kernels = spectarf.pytomography.kernels(arfs)
+            kernels = spectmc.psf_kernels(camera, 'Lu-177', [(187.2, 228.8)])[0]
             psf = SPECTKernelPSFTransform(kernels)
             system_matrix = SPECTSystemMatrix([SPECTAttenuationTransform(mu), psf], [], object_meta, proj_meta)
     """
@@ -296,3 +297,47 @@ class SPECTKernelPSFTransform(Transform):
         else:
             kept += n_x * spectrum * max(1, len(getattr(self, '_planes', {None: 0})))
         return (0.0, kept, call) if torch.device(self.device).type == 'cuda' else (kept, 0.0, call)
+
+
+class SPECTMonteCarloPSFTransform(SPECTKernelPSFTransform):
+    r"""The camera's response to a point of a source in air at every distance, simulated by spectmc: a
+    :class:`SPECTKernelPSFTransform` whose kernels come from the same camera model as PyTomography's Monte Carlo system
+    matrices (geometric response, septal penetration, collimator scatter and lead x-rays, the crystal, the backscatter
+    behind it, energy and intrinsic resolution).
+
+    The kernels are in counts per decay of the source's first nuclide, so a reconstruction with them is in decays, the
+    branching of the lines included; ``normalize=True`` scales each kernel to sum to one instead. ``lines`` keeps some of
+    the source's photon lines only: its photopeak, for a reconstruction whose scatter (the down-scatter of its other
+    lines included) comes from energy windows.
+
+    The kernels are simulated the first time a system matrix configures the transform (seconds on a GPU, once the
+    camera's response table exists: minutes, once per camera) and kept on disk.
+
+    Args:
+        source (str): A source's name: a nuclide alone (``'Lu-177'``) or with its daughters
+            (``'Ac-225 + daughters'``, ``'Ac-225 + daughters before Bi-213'``, ``'Bi-213 + daughters'``).
+        window: The energy window: ``(lower, upper)`` keV, or an entry of ``proj_meta.energy_windows``.
+        collimator, detector, camera (dict): :func:`pytomography.io.SPECT.collimator`, ``detector`` and ``camera``.
+        lines (Sequence[float] | None, optional): Only these photon lines of the source, keV (e.g. ``[440.44]``, Bi-213's
+            gamma ray), at their photons per decay. Defaults to None: every line.
+        histories (float, optional): Photons simulated per distance. Defaults to 2e7.
+        **kwargs: :class:`SPECTKernelPSFTransform`'s ``kernel_shape``, ``normalize``, ``clip_negative``,
+            ``distance_step`` and ``distance_ratio``.
+
+    Example:
+        The photopeak's kernels of a Siemens Symbia with its high energy collimator, at Bi-213's 440 keV::
+
+            camera = dict(collimator=io.SPECT.collimator('SY-HE'), detector=io.SPECT.detector('NaI-9.5mm'),
+                          camera=io.SPECT.camera('Siemens Symbia T'))
+            psf = SPECTMonteCarloPSFTransform('Ac-225 + daughters', proj_meta.energy_windows[3], lines=[440.44], **camera)
+            system_matrix = SPECTSystemMatrix([SPECTAttenuationTransform(mu), psf], [], object_meta, proj_meta)
+    """
+
+    def __init__(self, source: str, window, collimator: dict, detector: dict, camera: dict,
+                 lines: Sequence[float] | None = None, histories: float = 2e7, **kwargs) -> None:
+        from pytomography.utils.monte_carlo import energy_window, monte_carlo_camera, spectmc_module
+        spectmc = spectmc_module()
+        kernels = spectmc.psf_kernels(monte_carlo_camera(collimator, detector, camera), source, [energy_window(window)],
+                                      lines=lines, histories=histories)[0]
+        super().__init__(kernels, **kwargs)
+        self.source, self.window, self.lines = source, energy_window(window), lines

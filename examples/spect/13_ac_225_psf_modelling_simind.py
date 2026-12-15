@@ -1,6 +1,6 @@
 """Ac-225 PSF modelling (SIMIND)
 
-Alpha-emitter imaging with PSFs from Monte Carlo ARFs (spectarf), penetration and collimator scatter included.
+Alpha-emitter imaging with PSFs simulated by spectmc, penetration and collimator scatter included.
 
 Script version of the tutorial at https://pytomography.readthedocs.io/en/latest/notebooks/t_ac225_simind_recon.html
 It computes and saves the results; the plots, what only they need, and the explanations are in the notebook.
@@ -18,12 +18,9 @@ OUTPUT = datasets.output_dir("SPECT/SIMIND-Jaszak")
 import os
 from pytomography import io
 from pytomography.projectors.SPECT import SPECTSystemMatrix
-from pytomography.transforms.SPECT  import SPECTAttenuationTransform, SPECTPSFTransform
+from pytomography.transforms.SPECT import SPECTAttenuationTransform, SPECTPSFTransform, SPECTMonteCarloPSFTransform
 from pytomography.algorithms import OSEM
 from pytomography.likelihoods import PoissonLogLikelihood
-from spectarf import DetectorResponse
-from spectarf.pytomography import camera_model, generate_arfs, psf_transform
-from spectarf.response import FWHM_TO_SIGMA
 
 # change to where you saved the data
 PATH = DATA / 'SPECT' / 'SIMIND-Jaszak'
@@ -73,21 +70,20 @@ def perform_reconstruction(psf_transform):
 collimator = io.SPECT.collimator('SY-HE')            # the Symbia high energy collimator
 detector = io.SPECT.detector('NaI-9.5mm')            # 3/8 inch NaI(Tl), its cover and backscatter
 camera = io.SPECT.camera('Siemens Symbia T')          # its energy resolution model
+# SIMIND adds its own 3.6 mm Gaussian (FWHM at 140 keV) to the detected positions: the camera's intrinsic resolution
+camera = {**camera, 'intrinsic_fwhm_140keV': 3.6}
 # Or every value explicitly:
 # collimator = dict(hole_diameter=4.0, septal_thickness=2.0, hole_length=59.7, hole_shape='hex', rotated=True,
 #                   material='lead')                    # mm
 # detector = dict(crystal_thickness=9.525, crystal_material='nai', cover_thickness=1.0, cover_material='aluminium',
 #                 backscatter_thickness=100.0, backscatter_material='pmt')   # mm
-stack, response = camera_model(collimator, detector, camera)   # spectarf's camera from these numbers
-# SIMIND adds its own 3.6 mm Gaussian (FWHM at 140 keV) on top of its transport; spectarf's own arguments
-response = DetectorResponse(response.energy, intrinsic_fwhm_mm_140=3.6, residual_sigma_mm_140=3.6 * FWHM_TO_SIGMA)
 
-# %% The ARFs
-arfs = generate_arfs(stack, response, proj_meta, peak=idx_peak)
+# %% The PSF
+psf_transform_mc = SPECTMonteCarloPSFTransform('Ac-225 + daughters', proj_meta.energy_windows[idx_peak], lines=[440.44],
+                                               normalize=True, collimator=collimator, detector=detector, camera=camera)
 
 # %% Reconstruct
-psf_transform_arf = psf_transform(arfs, normalize=True)
-recon_arf = perform_reconstruction(psf_transform_arf)
+recon_mc = perform_reconstruction(psf_transform_mc)
 
 path_bi213_prim = files_NM[1][1]
 psf_meta = io.SPECT.simind_psf(path_bi213_prim)
@@ -95,6 +91,6 @@ psf_transform = SPECTPSFTransform(psf_meta)
 reconbad = perform_reconstruction(psf_transform)
 
 # %% Save the images
-for name, image in [('arf_psf', recon_arf), ('gaussian_psf', reconbad)]:
+for name, image in [('monte_carlo_psf', recon_mc), ('gaussian_psf', reconbad)]:
     io.save_dicom(image, OUTPUT / 't_ac225_simind_recon' / name, object_meta, units='counts',
                   series_description=f'OSEM 50x4, {name}', overwrite=True)

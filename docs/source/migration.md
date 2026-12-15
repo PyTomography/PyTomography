@@ -562,3 +562,19 @@ folder = datasets.fetch("SPECT/Lu177-NEMA-SymT2")
 | `CTGen3SystemMatrix.forward`/`backward` extra arguments | none |
 | `compute_sss_sparse_sinogram(_TOF)` returning a tensor | `.to_dense()` of the `SparseSinogram` it returns |
 | every v3 reader, `open_multifile`, `align_images_affine`, `save_dcm`, `affine_matrix` | [Reading and saving data](#reading-and-saving-data) |
+
+## From 4.0 to 4.1: SPECT Monte Carlo runs on spectmc
+
+PyTomography 4.1 does its SPECT Monte Carlo with [spectmc](https://github.com/PyTomography/spectmc), a GPU simulator
+installed with PyTomography. SIMIND and spectarf are no longer used: nothing needs to be on the PATH, and one camera
+model gives the simulated projections and the PSF kernels. Monte Carlo needs an NVIDIA GPU; everything else in
+PyTomography runs as before, with or without one. SIMIND's files are still read by `io.SPECT.read_simind`.
+
+| 4.0 | 4.1 |
+|---|---|
+| `MonteCarloHybridSPECTSystemMatrix(object_meta, proj_meta, n_events, n_parallel, ..., isotope_names, isotope_ratios, collimator_type, ...)` (runs SIMIND) | `MonteCarloHybridSPECTSystemMatrix(object_meta, proj_meta, sources, windows, attenuation_map, collimator, detector, camera)`: one image per source, one projection set per energy window |
+| no Monte Carlo back projection | `MonteCarloSPECTSystemMatrix`, with the same arguments: Monte Carlo forward and back projection |
+| `MonteCarloHybridSPECTPoissonLogLikelihood` | `PoissonLogLikelihood` |
+| `pytomography.utils.simind_mc` | removed |
+| kernels from `spectarf`, given to `SPECTKernelPSFTransform` | `SPECTMonteCarloPSFTransform(source, window, collimator, detector, camera)`; `SPECTKernelPSFTransform` still takes kernels of your own |
+| isotopes by SIMIND's names, collimators by SIMIND's names | sources by name (`'Lu-177'`, `'Ac-225 + daughters'`), cameras from `io.SPECT.collimator`, `detector` and `camera` |

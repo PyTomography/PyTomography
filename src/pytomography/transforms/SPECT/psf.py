@@ -97,8 +97,8 @@ class SPECTPSFTransform(Transform):
     from the detector, so that the sum along x is the blurred projection. The PSF is given by ``psf_meta``, a
     :class:`~pytomography.metadata.SPECT.SPECTPSFMeta`, e.g. from :func:`pytomography.io.SPECT.collimator_psf`:
     separable 1D Gaussian (or triangular, for square holes) blurs along r and z whose width grows with distance. The
-    usual choice for low and medium energy SPECT. For any other PSF, such as the kernels spectarf makes from angular
-    response functions (septal penetration at high energy), use
+    usual choice for low and medium energy SPECT. For any other PSF, such as the camera's simulated response that
+    spectmc makes (septal penetration at high energy, :class:`~pytomography.transforms.SPECT.SPECTMonteCarloPSFTransform`), use
     :class:`~pytomography.transforms.SPECT.SPECTKernelPSFTransform`.
 
     The blur is symmetric, so :meth:`backward` is :meth:`forward`. The kernels are made in :meth:`configure`, one set
@@ -121,7 +121,7 @@ class SPECTPSFTransform(Transform):
         super(SPECTPSFTransform, self).__init__()
         if not isinstance(psf_meta, SPECTPSFMeta):
             raise TypeError('SPECTPSFTransform takes a SPECTPSFMeta (e.g. from io.SPECT.collimator_psf); for other PSFs '
-                            "(v3's psf_operator, or spectarf's kernels) use SPECTKernelPSFTransform")
+                            "(v3's psf_operator, or spectmc's kernels) use SPECTKernelPSFTransform")
         self.psf_meta = psf_meta
         self.assume_padded = assume_padded
 

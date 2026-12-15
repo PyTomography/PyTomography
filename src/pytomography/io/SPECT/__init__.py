@@ -20,7 +20,7 @@ For the system matrix and the corrections:
 * :func:`collimator_psf` and :func:`simind_psf`: the collimator's resolution, for
   :class:`~pytomography.transforms.SPECT.SPECTPSFTransform`;
 * :func:`collimator`, :func:`detector` and :func:`camera`: a camera's parameters by name (collimator code, detector
-  label, camera name), as numbers for spectarf's angular response functions; :func:`collimators`, :func:`detectors`
+  label, camera name), as numbers for spectmc's Monte Carlo and PSF kernels; :func:`collimators`, :func:`detectors`
   and :func:`cameras` list the tables (the docs' "SPECT parameters" page shows them);
 * :func:`energy_window_scatter`: a dual or triple energy window scatter estimate;
 * :func:`fov_mask`: the detector's field of view in the projections.

@@ -201,6 +201,111 @@ def nema(io, out: Path, step: float = 0.8) -> Path:
     return target
 
 
+# ---------------------------------------------------------------------------- the Ac-225 phantom, Siemens Symbia T2
+
+#: The two hot spheres' inside diameters (mm) and centres (LPS mm): where the mean of the Monte Carlo tutorial's
+#: reconstructions (spectmc, hybrid and full, both photopeaks, December 2026) puts them, the activity-weighted centre
+#: within each sphere's radius of its hottest voxel. They lie in the rows the Ac-225 tutorials draw their profiles along.
+AC225_SPHERES = {60: (-52.42, -130.90, 688.34), 37: (7.08, -203.74, 699.55)}
+
+
+def ac225_nema(io, out: Path, step: float = 0.8) -> Path:
+    """``ac225_nema_symt2_rois.seg.nrrd`` (SPECT/Ac225-NEMA-SymT2), frame 'patient', 0.8 mm voxels: ``sphere_60mm`` and
+    ``sphere_37mm``, balls of the spheres' inside diameters at :data:`AC225_SPHERES`; ``background``: the phantom's water
+    (the CT between -100 and 40 HU inside its largest piece above -200 HU) at least 15 mm from anything else and at
+    least 20 mm from both spheres, as for the NEMA phantom."""
+    from pytomography.metadata import ObjectMeta
+    path = DATA / 'Ac225-NEMA-SymT2'
+    ct = io.load_image(sorted(str(f) for f in (path / 'CT').glob('*')))
+    ijk = np.argwhere(largest_piece(ct.data > -200))
+    corners = (ct.affine[:3, :3] @ np.stack([ijk.min(0), ijk.max(0)]).T).T + ct.affine[:3, 3]
+    lo, hi = corners.min(0) - 6, corners.max(0) + 6
+    shape = tuple(int(np.ceil((h - l) / step)) + 1 for l, h in zip(lo, hi))
+    grid = ObjectMeta((step,) * 3, shape, centre=tuple((lo + hi) / 2), frame='patient')
+    hu = ct.on(grid, fill=-1000).cpu().numpy()
+    phantom = fill_slices(largest_piece(hu > -200))
+    labels = np.zeros(shape, np.uint8)
+    names = {}
+    for value, (d, c) in enumerate(AC225_SPHERES.items(), start=1):
+        # the ball, in the box of fine voxels around it
+        c = np.asarray(c)
+        b_lo = np.maximum(np.floor((c - d / 2 - grid.affine[:3, 3]) / step).astype(int) - 1, 0)
+        b_hi = np.minimum(np.ceil((c + d / 2 - grid.affine[:3, 3]) / step).astype(int) + 2, shape)
+        axes = [grid.affine[a, 3] + step * np.arange(b_lo[a], b_hi[a]) - c[a] for a in range(3)]
+        X, Y, Z = np.meshgrid(*axes, indexing='ij')
+        box = tuple(slice(l, h) for l, h in zip(b_lo, b_hi))
+        labels[box][X ** 2 + Y ** 2 + Z ** 2 <= (d / 2) ** 2] = value
+        names[f'sphere_{d}mm'] = value
+    spheres = labels > 0
+    smooth = ndimage.gaussian_filter(hu, 1.0 / step)
+    pieces, _ = ndimage.label(phantom & ~((smooth > -100) & (smooth < 40)))
+    sizes = np.bincount(pieces.ravel())
+    water = phantom & ~np.isin(pieces, [k for k in np.flatnonzero(sizes >= 50) if k > 0])
+    background = (water & (ndimage.distance_transform_edt(water, sampling=step) >= 15)
+                  & (ndimage.distance_transform_edt(~spheres, sampling=step) >= 20))
+    labels[background & ~spheres] = 3
+    names['background'] = 3
+    labels, A = crop_to_labels(labels, grid.affine)
+    notes = {'pytomography_made_by': MADE_BY,
+             'pytomography_sphere_centres_lps_mm': '; '.join(f'{d} mm ({c[0]:.2f}, {c[1]:.2f}, {c[2]:.2f})'
+                                                             for d, c in AC225_SPHERES.items()),
+             'pytomography_sphere_source': "the mean of the Monte Carlo tutorial's reconstructions (December 2026)"}
+    target = out / 'ac225_nema_symt2_rois.seg.nrrd'
+    write_seg_nrrd(target, labels, A, names, 'patient', notes)
+    print(summary(target.name, labels, names, step))
+    return target
+
+
+# ---------------------------------------------------------------------------- the SIMIND Jaszczak phantom, three spheres
+
+#: The three spheres of SIMIND-Jaszak/lu177 (SIMIND with its Monte Carlo collimator, "MC RayTracing"): inside diameter
+#: (mm) and centre as indices (i, j, k) of read_simind's 128^3 grid of 4.8 mm: the centres of mass of the simulation's
+#: source map. results.res's volumes (195.43, 33.51 and 4.19 mL) are these diameters' spheres.
+JASZAK_LU177_SPHERES = {72: (63.5, 75.45, 63.5), 40: (73.82, 57.5, 63.5), 20: (53.2, 57.5, 63.5)}
+
+
+def jaszak_lu177(io, out: Path) -> Path:
+    """``jaszak_lu177_rois.seg.nrrd`` (SPECT/SIMIND-Jaszak, the ``lu177`` simulation), frame 'scanner', on a grid of
+    1.2 mm voxels (four per voxel of read_simind's grid): ``sphere_72mm``, ``sphere_40mm``, ``sphere_20mm`` (balls at
+    :data:`JASZAK_LU177_SPHERES`) and ``background``: the water at least 15 mm from the phantom's outside and from every
+    sphere. The water is the simulation's 140 keV attenuation map above half its maximum."""
+    path = DATA / 'SIMIND-Jaszak'
+    _, object_meta, _ = io.SPECT.read_simind(str(path / 'lu177' / 'tot_w5.h00'))
+    n = 4                                                                        # fine voxels per grid voxel
+    S = np.diag([1 / n, 1 / n, 1 / n, 1.0])
+    S[:3, 3] = -(n - 1) / 2 / n                                                  # fine voxel i at grid index (i - 1.5) / 4
+    A = object_meta.affine @ S
+    step = float(A[0, 0])
+    shape = tuple(n * s for s in object_meta.shape)
+    mu = io.attenuation_map(path / 'attenuation_maps' / 'amap140.hct', object_meta, energy=140, layout='mu').cpu().numpy()
+    water = np.repeat(np.repeat(np.repeat(mu > 0.5 * mu.max(), n, 0), n, 1), n, 2)
+    labels = np.zeros(shape, np.uint8)
+    names = {}
+    for value, (d, c) in enumerate(JASZAK_LU177_SPHERES.items(), start=1):
+        f = np.asarray(c) * n + (n - 1) / 2                                    # the centre in fine voxels
+        r = d / 2 / step
+        lo, hi = np.maximum(np.floor(f - r).astype(int) - 1, 0), np.minimum(np.ceil(f + r).astype(int) + 2, shape)
+        X, Y, Z = np.meshgrid(*[np.arange(l, h) - fc for l, h, fc in zip(lo, hi, f)], indexing='ij')
+        box = tuple(slice(l, h) for l, h in zip(lo, hi))
+        labels[box][X ** 2 + Y ** 2 + Z ** 2 <= r ** 2] = value
+        names[f'sphere_{d}mm'] = value
+    box = tuple(slice(max(l - 2, 0), h + 3) for l, h in zip(np.argwhere(water).min(0), np.argwhere(water).max(0)))
+    w, s = water[box], labels[box] > 0
+    background = np.zeros_like(water)
+    background[box] = (w & (ndimage.distance_transform_edt(w, sampling=step) >= 15)
+                       & (ndimage.distance_transform_edt(~s, sampling=step) >= 15))
+    labels[background & (labels == 0)] = 4
+    names['background'] = 4
+    labels, A = crop_to_labels(labels, A)
+    notes = {'pytomography_made_by': MADE_BY,
+             'pytomography_sources': "the spheres: the simulation's source map (diameters 72, 40 and 20 mm, as "
+                                     "results.res's volumes); the water: its 140 keV attenuation map amap140.hct"}
+    target = out / 'jaszak_lu177_rois.seg.nrrd'
+    write_seg_nrrd(target, labels, A, names, 'scanner', notes)
+    print(summary(target.name, labels, names, step))
+    return target
+
+
 # ---------------------------------------------------------------------------- the SIMIND Jaszczak phantom
 
 def jaszak(io, out: Path) -> Path:
@@ -243,6 +348,8 @@ def main():
     from pytomography import io
     nema(io, out)
     jaszak(io, out)
+    jaszak_lu177(io, out)
+    ac225_nema(io, out)
 
 
 if __name__ == '__main__':
