@@ -1,6 +1,6 @@
 {
  "host": "https://huggingface.co/datasets/PyTomography/Tutorial-Images/resolve/{revision}/{path}",
- "revision": "23e4759280161bcd6d8b07bcfc39c4a90d5f1088",
+ "revision": "0634ac4159f804a1d5a0a9a518ef439cca301dc2",
  "prefix": "v4.0.0",
  "tutorials": {
   "t_CT_GEN3": {
@@ -127,14 +127,14 @@
   },
   "t_ac225_dicom_recon": {
    "title": "Ac-225 NEMA phantom",
-   "description": "spectarf's PSF on a measured scan, smoothed with a 20 mm Gaussian, and unsmoothed",
+   "description": "spectmc's PSF on a measured scan, smoothed with a 20 mm Gaussian, and unsmoothed",
    "layers": [
     "CT",
     "Smoothed (20 mm FWHM)",
     "Unsmoothed"
    ],
-   "bytes": 15570672,
-   "manifest_sha256": "434f6656bc546c2abe29dc3d2e0f880867e70cab328595479b69595a50e73127",
+   "bytes": 15573987,
+   "manifest_sha256": "11e42672e577df8a8b2d6c417931e7f7b663c337440af12b623c3c799b1034c1",
    "thumb": true
   },
   "t_ac225_dualpeak": {
@@ -146,20 +146,20 @@
     "218 keV",
     "440 keV"
    ],
-   "bytes": 16939229,
-   "manifest_sha256": "01e19c5e7bafc29edbeee0e22a233afb396521c4d7f849dac3310d71c23a1c51",
+   "bytes": 16941832,
+   "manifest_sha256": "ab67aeddfc34b748c63a0b4b8dde8368b5dd5993c1118ee22e9395ff5c8165b1",
    "thumb": true
   },
   "t_ac225_simind_recon": {
    "title": "Ac-225 Jaszczak phantom (SIMIND)",
-   "description": "spectarf's PSF, with penetration and scatter in the collimator, next to a Gaussian PSF",
+   "description": "spectmc's PSF, with penetration and scatter in the collimator, next to a Gaussian PSF",
    "layers": [
     "Attenuation",
-    "spectarf PSF",
+    "spectmc PSF",
     "Gaussian PSF"
    ],
-   "bytes": 2159915,
-   "manifest_sha256": "8144590d0233265a65fcf3010f16504c74a0c6222eb4c4af0b3f8277d59a361b",
+   "bytes": 2171371,
+   "manifest_sha256": "50668d48c68f326f4d086b36b2cc5d72301c63d099c34556763d2306c6329c3a",
    "thumb": true
   },
   "t_accuracy_known_truth": {
@@ -330,6 +330,19 @@
    "manifest_sha256": "280c888a5147e3439a3055b760fdd4287d46b2871380d1ca9c1a6b0b38928323",
    "thumb": true
   },
+  "t_pinhole_spark": {
+   "title": "Triple line source mouse phantom, Cubresa Spark (GATE)",
+   "description": "Single-pinhole Tc-99m, OSEM with attenuation and the crystal's resolution, next to STIR's reconstruction",
+   "layers": [
+    "Attenuation",
+    "PyTomography OSEM 10 × 7",
+    "PyTomography OSEM 1 × 7",
+    "STIR's OSEM 1 × 7"
+   ],
+   "bytes": 1132682,
+   "manifest_sha256": "322c2e3baf3f77d97671a29430a88f2ea4a93f66e2ae9bb837d77feb3012f99a",
+   "thumb": true
+  },
   "t_plotting": {
    "title": "Lu-177-PSMA patient",
    "description": "The stitched two-bed reconstruction that the plotting examples draw",
@@ -353,26 +366,55 @@
    "thumb": true
   },
   "t_spect_mc": {
-   "title": "SIMIND Jaszczak phantom, Monte Carlo scatter",
-   "description": "Scatter estimated by SIMIND inside the reconstruction, next to the analytical model",
+   "title": "SIMIND Jaszczak phantom, Monte Carlo reconstruction",
+   "description": "Lu-177, hybrid and full Monte Carlo (spectmc) with the 208 keV, the 113 keV or both photopeak windows",
    "layers": [
     "Attenuation",
-    "Monte Carlo scatter",
-    "Analytical scatter"
+    "Full Monte Carlo, 113 + 208 keV",
+    "Full Monte Carlo, 208 keV",
+    "Full Monte Carlo, 113 keV",
+    "Hybrid, 113 + 208 keV",
+    "Hybrid, 208 keV",
+    "Hybrid, 113 keV"
    ],
-   "bytes": 525376,
-   "manifest_sha256": "2f98dbf0afec4188fcf0112ccc0844a1f1f0627c993c11d0c5587a6ea065f863",
+   "bytes": 765727,
+   "manifest_sha256": "c4fa7040d9c10ccf3b3372279ec0e9bf739ab4b237e004f23168bb51dc682388",
    "thumb": true
   },
   "t_spect_mc2": {
-   "title": "Lu-177 NEMA phantom, Monte Carlo scatter",
-   "description": "Scatter estimated by SIMIND inside the reconstruction of a measured scan",
+   "title": "Lu-177 NEMA phantom, Monte Carlo reconstruction",
+   "description": "Hybrid and full Monte Carlo (spectmc) with the 208 keV, the 113 keV or both photopeak windows",
    "layers": [
     "CT",
-    "Monte Carlo scatter"
+    "Full Monte Carlo, 113 + 208 keV",
+    "Full Monte Carlo, 208 keV",
+    "Full Monte Carlo, 113 keV",
+    "Hybrid, 113 + 208 keV",
+    "Hybrid, 208 keV",
+    "Hybrid, 113 keV"
    ],
-   "bytes": 3697062,
-   "manifest_sha256": "f92ee1f9606ce4e16f0d34cc57b6fd370c627ad76c1f09d840ee1f88b32f4fd4",
+   "bytes": 4949626,
+   "manifest_sha256": "02389cf0ec643422a5eb2999705086b79540890a403b033e4efc7dca3524322d",
+   "thumb": true
+  },
+  "t_spect_mc_ac225": {
+   "title": "Ac-225 phantom, Monte Carlo reconstruction",
+   "description": "One image of Ac-225 and its daughters, or two (the chain up to Bi-213, and Bi-213 onward), unfiltered (the viewer's Smoothing control smooths them)",
+   "layers": [
+    "CT",
+    "Full Monte Carlo, 218 + 440 keV",
+    "Full Monte Carlo, 440 keV",
+    "Full Monte Carlo, 218 keV",
+    "Hybrid, 218 + 440 keV",
+    "Hybrid, 440 keV",
+    "Hybrid, 218 keV",
+    "Full Monte Carlo, two images: Ac-225 + daughters before Bi-213",
+    "Full Monte Carlo, two images: Bi-213 + daughters",
+    "Hybrid, two images: Ac-225 + daughters before Bi-213",
+    "Hybrid, two images: Bi-213 + daughters"
+   ],
+   "bytes": 16795447,
+   "manifest_sha256": "c4f6bd723ddbe58f448112ce3decdb1d1b9bb38d0ebc73a481df3afca2707c5b",
    "thumb": true
   },
   "t_starguide": {
