@@ -15,6 +15,9 @@ Pinning then writes
 docs/source/tutorials/viewer_images.json: the host's URL template, that commit, the prefix, and a summary of each
 tutorial. The docs read only that file, so each docs version keeps showing the images of its own commit. To host the
 images elsewhere (GitHub Pages, say), upload them there and pin with --host and --revision.
+
+--update is for some of the tutorials only: those already pinned and not in the folders stay pinned. They are read from
+the new commit too, so they must be on the host under the same prefix.
 """
 from __future__ import annotations
 
@@ -76,15 +79,23 @@ def upload(found: dict, mans: dict, repo: str, prefix: str) -> str:
     return info.oid
 
 
-def pin(found: dict, mans: dict, host: str, revision: str, prefix: str) -> None:
-    tutorials = {}
+def pinned(host: str, prefix: str) -> dict:
+    """The tutorials pinned now, which --update keeps: one host and prefix serve them all."""
+    index = json.loads(INDEX.read_text(encoding="utf8"))
+    if (index["host"], index["prefix"]) != (host, prefix):
+        sys.exit(f"--update needs the pinned host and prefix: {index['host']}, {index['prefix']}")
+    return index["tutorials"]
+
+
+def pin(found: dict, mans: dict, host: str, revision: str, prefix: str, keep: dict) -> None:
+    tutorials = dict(keep)
     for name in sorted(found):
         man = mans[name]
         blob = (found[name] / "manifest.json").read_bytes()
         tutorials[name] = {"title": man.get("title", name), "description": man.get("description", ""),
                            "layers": [L.get("label", L["name"]) for L in man["layers"]], "bytes": man.get("bytes", 0),
                            "manifest_sha256": hashlib.sha256(blob).hexdigest(), "thumb": True}
-    index = {"host": host, "revision": revision, "prefix": prefix, "tutorials": tutorials}
+    index = {"host": host, "revision": revision, "prefix": prefix, "tutorials": dict(sorted(tutorials.items()))}
     INDEX.write_text(json.dumps(index, indent=1, ensure_ascii=False) + "\n", encoding="utf8", newline="\n")
     print(f"pinned {len(tutorials)} tutorials in {INDEX}")
 
@@ -98,6 +109,7 @@ def main() -> int:
     ap.add_argument("--upload", action="store_true", help="upload to the Hugging Face dataset, then pin")
     ap.add_argument("--pin-only", action="store_true", help="pin images already on the host, at --revision")
     ap.add_argument("--revision", help="the host's commit to pin (with --pin-only)")
+    ap.add_argument("--update", action="store_true", help="keep the other tutorials' pins (default: pin only these folders)")
     ap.add_argument("--max-mb", type=float, default=MAX_MB, help="size budget of a tutorial whose viewer.yaml entry gives none")
     args = ap.parse_args()
 
@@ -119,14 +131,15 @@ def main() -> int:
         print("Not uploading: fix the problems above, or export those tutorials again.")
         return 1
     host = args.host or HF_HOST.format(repo=args.repo)
+    keep = pinned(host, args.prefix) if args.update else {}
     if args.pin_only:
         if not args.revision:
             sys.exit("--pin-only needs --revision, the host's commit.")
-        pin(found, mans, host, args.revision, args.prefix)
+        pin(found, mans, host, args.revision, args.prefix, keep)
     elif args.upload:
         revision = upload(found, mans, args.repo, args.prefix)
         print(f"uploaded to {args.repo} at {revision}")
-        pin(found, mans, host, revision, args.prefix)
+        pin(found, mans, host, revision, args.prefix, keep)
     else:
         print(f"Dry run. --upload would put {sum(len(files_of(f, mans[n])) for n, f in found.items())} files on "
               f"{args.repo} under {args.prefix}/ and pin them in {INDEX.name}.")
