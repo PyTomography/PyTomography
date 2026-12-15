@@ -712,7 +712,7 @@
       "id": "spect_simind",
       "title": "SPECT with SIMIND Monte Carlo scatter (MonteCarloHybridSPECTSystemMatrix)",
       "modality": "SPECT",
-      "library": "OSEM(MonteCarloHybridSPECTPoissonLogLikelihood(MonteCarloHybridSPECTSystemMatrix(..., n_parallel=...), photopeak)).estimate_memory(n_subsets) / .plan_memory(ram_gb, gpu_gb)",
+      "library": "OSEM(PoissonLogLikelihood(MonteCarloHybridSPECTSystemMatrix(..., n_parallel=...), photopeak)).estimate_memory(n_subsets) / .plan_memory(ram_gb, gpu_gb)",
       "params": ["device", "os", "gpu_free_gb", "memory_budget_gb", "Lx", "Ly", "Lz", "views", "proj_r", "proj_z", "attenuation", "cache_probabilities", "psf", "psf_kernel", "n_radii", "cache_kernel", "spect_additive", "simind_windows", "simind_parallel", "algorithm", "prior", "prior_weight", "n_subsets"],
       "defaults": {"views": 96, "n_subsets": 16, "spect_additive": false, "psf_kernel": 27},
       "constants": {"camera_path": "true"},
@@ -731,7 +731,7 @@
       ],
       "code": [
         "from pytomography.algorithms import {algorithm|raw}",
-        "algorithm = {algorithm|raw}(likelihood)  # MonteCarloHybridSPECTPoissonLogLikelihood(MonteCarloHybridSPECTSystemMatrix(..., n_parallel={simind_parallel}), photopeak)",
+        "algorithm = {algorithm|raw}(likelihood)  # PoissonLogLikelihood(MonteCarloHybridSPECTSystemMatrix(..., n_parallel={simind_parallel}), photopeak)",
         "print(algorithm.estimate_memory(n_subsets={n_subsets}))",
         "recon = algorithm(n_iters=1, n_subsets={n_subsets})"
       ]

@@ -72,21 +72,32 @@ sections:
     datasets:
     - SPECT/Lu177-PSMA-GEDisc
   - notebook: t_spect_mc
-    title: Hybrid Monte Carlo (simulated)
+    title: Monte Carlo reconstruction (simulated Lu-177)
     modality: SPECT
     data: SIMIND
     topic: Corrections
-    summary: Monte Carlo scatter estimated inside the reconstruction loop with SIMIND.
+    summary: Hybrid and full Monte Carlo system matrices with one or both photopeak windows, against the known truth.
+    thumbnail: 0
     datasets:
     - SPECT/SIMIND-Jaszak
   - notebook: t_spect_mc2
-    title: Hybrid Monte Carlo (measured)
+    title: Monte Carlo reconstruction (measured Lu-177)
     modality: SPECT
     data: DICOM
     topic: Corrections
-    summary: The same hybrid approach on measured data.
+    summary: The same six Monte Carlo reconstructions of a measured NEMA phantom, compared at equal recovery.
+    thumbnail: 0
     datasets:
     - SPECT/Lu177-NEMA-SymT2
+  - notebook: t_spect_mc_ac225
+    title: Monte Carlo reconstruction (Ac-225, one image or two)
+    modality: SPECT
+    data: DICOM
+    topic: Corrections
+    summary: Ac-225 as one image, or as two from two windows, the chain up to Bi-213 and Bi-213 onward.
+    thumbnail: 1
+    datasets:
+    - SPECT/Ac225-NEMA-SymT2
   - notebook: t_starguide
     title: GE StarGuide
     modality: SPECT
@@ -96,11 +107,12 @@ sections:
     datasets:
     - SPECT/Tc99m-NEMA-Starguide
   - notebook: t_arf_psf
-    title: PSFs from angular response functions
+    title: PSFs from the camera's Monte Carlo response
     modality: SPECT
     data: DICOM
     topic: Physics
-    summary: The collimator and detector simulated once, the PSF at any distance, and what each camera parameter changes.
+    summary: The camera simulated once by spectmc, its angular response, the PSF at any distance, and what each camera parameter changes.
+    thumbnail: 1
     datasets:
     - SPECT/Ac225-NEMA-SymT2
   - notebook: t_ac225_simind_recon
@@ -108,7 +120,7 @@ sections:
     modality: SPECT
     data: SIMIND
     topic: Physics
-    summary: Alpha-emitter imaging with PSFs from Monte Carlo ARFs (spectarf), penetration and collimator scatter included.
+    summary: Alpha-emitter imaging with PSFs simulated by spectmc, penetration and collimator scatter included.
     datasets:
     - SPECT/SIMIND-Jaszak
   - notebook: t_ac225_dicom_recon
@@ -116,7 +128,7 @@ sections:
     modality: SPECT
     data: DICOM
     topic: Physics
-    summary: The same ARF PSFs on a measured Symbia T2 scan with a non-circular orbit.
+    summary: The same Monte Carlo PSFs on a measured Symbia T2 scan with a non-circular orbit.
     datasets:
     - SPECT/Ac225-NEMA-SymT2
   - notebook: t_ac225_dualpeak
@@ -168,6 +180,14 @@ sections:
     summary: 'Lu-177 SPECT of the Zubal phantom reconstructed with kernels from a Ga-68 PET image: one from its intensities, one learned by a 3D U-Net, beside MLEM.'
     datasets:
     - SPECT/Lu177-DOTATATE-Zubal
+  - notebook: t_pinhole_spark
+    title: Pinhole SPECT (Cubresa Spark)
+    modality: SPECT
+    data: GATE
+    topic: Systems
+    summary: A single-pinhole preclinical scan of three Tc-99m line sources, simulated in GATE, reconstructed with OSEM and checked against STIR's reconstruction of the same data.
+    datasets:
+    - SPECT/GATE-Spark-LineSources
 - title: PET
   tutorials:
   - notebook: t_pet_introduction

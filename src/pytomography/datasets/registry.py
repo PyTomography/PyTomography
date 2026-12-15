@@ -68,6 +68,25 @@ _CT_C145 = "https://zenodo.org/records/23950095/files/"
 _AC225_PSF_MODEL = {"kind": "package", "file": "ac225_psf_model.json", "size": 10092,
                     "sha256": "edb5e15edf5b648d948c7d87ed876fdcfef4bea976649eaa000f337db015a168"}
 
+# STIR's pinhole SPECT test data (recon_test_pack/SPECT/PinholeSPECTUB), as STIR's GitHub serves them at its release
+# 6.5.0 (the same files since 6.4.0): the projections, the detector and collimator files, the attenuation map, STIR's
+# OSEM reconstruction (org/OSEM_7) and the parameters it was made with (OSEM.par), and the README that describes the
+# phantom. [name, size, sha256]
+_STIR_PINHOLE = "https://raw.githubusercontent.com/UCL/STIR/rel_6.5.0/recon_test_pack/SPECT/PinholeSPECTUB/"
+_STIR_PINHOLE_PAGE = "https://github.com/UCL/STIR/tree/rel_6.5.0/recon_test_pack/SPECT/PinholeSPECTUB"
+_STIR_PINHOLE_FILES = [
+    ["README.txt", 1219, "2e0390f5a31f13e60b0efe62780a1d132404d79c2536aebba0a30a37029c218c"],
+    ["input.hs", 945, "524666386ad65f2269807500820c0ec06b1577ce3e6bfa513a64f7988519ed17"],
+    ["input.s", 3937024, "dcda0fec517a4eb5f5de64d984b38d9b3c97280666661dcff7f230538e1f5632"],
+    ["detector.txt", 469, "74267794c0b22508cfd17287565a84fbb6dda51e8c158f5f5a88112d460f64aa"],
+    ["collimator.txt", 5355, "8616abb551005450e49fb5d7478971ea175eb19f976aa24fdc3967dc24124a0c"],
+    ["attmap.hv", 745, "bf3e90bc758dd4ff4df6d2d521e0fa7d2fccec2ddbca34e91c63868cd52e0572"],
+    ["attmap.v", 4062720, "5daaf77105bba49ac5a36f7951bd77ccc00cf1536ff6ff4bda647e1ba2b539e0"],
+    ["OSEM.par", 2477, "2d8fdb62d22991ea6e743bdcfeec82a89a459ff276181501a8f461ae60821869"],
+    ["org/OSEM_7.hv", 881, "7d6a2f8aea03cc99a1064bebf0e663f733be457cc759046b8c018ce75957695e"],
+    ["org/OSEM_7.v", 4062720, "e6e50eec8f6de2bf1cec7b077ab3f3a86363063a0977d2a643bf238d57a9a724"],
+]
+
 # The 54 runs of PET/GATE-mMR-BrainInWater, simple_phantom/mMR_voxBrain_withSimplePhantom_{i}.root for i = 1 to 54:
 # [size, sha256] of each, as published in its Zenodo record (23905822), whose file names have no folder
 _GATE_BRAININWATER = "https://zenodo.org/records/23905822/files/"
@@ -165,7 +184,7 @@ DATASETS = {
     "SPECT/Ac225-NEMA-SymT2": {
         "title": "Ac-225 NEMA IQ phantom on a Siemens Symbia T2, with CT",
         **_SPECT_2025_DATASET,
-        "tutorials": ["t_ac225_dicom_recon", "t_arf_psf", "t_ac225_dualpeak"],
+        "tutorials": ["t_ac225_dicom_recon", "t_arf_psf", "t_ac225_dualpeak", "t_spect_mc_ac225"],
         "parts": [
             {"kind": "zip_range", **_SPECT_2025, "prefix": "SPECT/Ac225-NEMA-SymT2/", "exclude": ["*.pkl"],
              "ranges": [[1404147018, 1430015063, "8eeea5d69419f9fb1d6fbe27009b860deb87f36ee27010c68de023e08cbe1c95"]],
@@ -231,6 +250,21 @@ DATASETS = {
              "size": 8388736, "sha256": "57425c8e21a7f351d6dcc32a63de84533c963fd2e8384c5c118b59d8f91d30dc"},
             {"kind": "file", "url": _SPECT_V2_1_FILES + "zubal_projections.npy", "to": "projections.npy",
              "size": 7864448, "sha256": "f7ff4a20b496471fecdc29be0dc2a2e72361b5d3a82f18eb39d5eef402936ec2"},
+        ],
+    },
+    "SPECT/GATE-Spark-LineSources": {
+        "title": "GATE simulation of a mouse-sized triple line source phantom (Tc-99m) on the Cubresa Spark"
+                 " single-pinhole SPECT scanner, with STIR's reconstruction of it",
+        "source": "M. Strugari, in STIR's reconstruction test pack (GitHub, release 6.5.0)",
+        "url": _STIR_PINHOLE_PAGE,
+        "licence": "Apache-2.0 (STIR's licence; the test pack's files carry no notice of their own)",
+        "cite": "Strugari M, Falcon C, Erlandsson K, Hutton BF, Brewer K, Thielemans K. Integration of advanced 3D"
+                " SPECT modelling for pinhole collimators into the open-source STIR framework. Front Nucl Med 3:1134774"
+                " (2023). doi:10.3389/fnume.2023.1134774",
+        "tutorials": ["t_pinhole_spark"],
+        "parts": [
+            {"kind": "file", "url": _STIR_PINHOLE + name, "to": name, "size": size, "sha256": digest}
+            for name, size, digest in _STIR_PINHOLE_FILES
         ],
     },
     # The April 2024 simulation. No tutorial reads it now; it is kept for its normalisation scan (normalization_scan/,

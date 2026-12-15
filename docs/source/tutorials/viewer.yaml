@@ -106,23 +106,47 @@ tutorials:
     - {name: Bed 2, label: Lower bed alone (the one the uncertainty is for), kind: spect, array: recon_OSEM, affine: object_meta.affine, units: counts}
 
   t_spect_mc:
-    title: SIMIND Jaszczak phantom, Monte Carlo scatter
-    description: Scatter estimated by SIMIND inside the reconstruction, next to the analytical model
+    title: SIMIND Jaszczak phantom, Monte Carlo reconstruction
+    description: Lu-177, hybrid and full Monte Carlo (spectmc) with the 208 keV, the 113 keV or both photopeak windows
     credit: Monte Carlo data simulated with SIMIND (PyTomography tutorial data, Zenodo 15314460, CC BY 4.0)
     layers:
-    - {name: Attenuation, kind: mu, array: amapIsotopeEnergy, affine: object_meta.affine, units: 1/mm}
-    # The Monte Carlo reconstruction is in MBq s (SIMIND's projections are per MBq and second), the analytical one in
-    # counts: in their own units, so they don't share one colour scale (on the analytical one's, the MC image was black)
-    - {name: MC, label: Monte Carlo scatter, kind: spect, array: recon_MC, affine: object_meta.affine, units: MBq·s}
-    - {name: Analytical, label: Analytical scatter, kind: spect, array: recon_analytical, affine: object_meta.affine, units: counts}
+    - {name: Attenuation, kind: mu, array: "patient['attenuation_map']", affine: object_meta.affine, units: 1/mm}
+    - {name: "Full, 113 + 208 keV", label: "Full Monte Carlo, 113 + 208 keV", kind: spect, array: "final['full, 113 + 208 keV']", affine: object_meta.affine, units: MBq/mL}
+    - {name: "Full, 208 keV", label: "Full Monte Carlo, 208 keV", kind: spect, array: "final['full, 208 keV']", affine: object_meta.affine, units: MBq/mL}
+    - {name: "Full, 113 keV", label: "Full Monte Carlo, 113 keV", kind: spect, array: "final['full, 113 keV']", affine: object_meta.affine, units: MBq/mL}
+    - {name: "Hybrid, 113 + 208 keV", label: "Hybrid, 113 + 208 keV", kind: spect, array: "final['hybrid, 113 + 208 keV']", affine: object_meta.affine, units: MBq/mL}
+    - {name: "Hybrid, 208 keV", label: "Hybrid, 208 keV", kind: spect, array: "final['hybrid, 208 keV']", affine: object_meta.affine, units: MBq/mL}
+    - {name: "Hybrid, 113 keV", label: "Hybrid, 113 keV", kind: spect, array: "final['hybrid, 113 keV']", affine: object_meta.affine, units: MBq/mL}
 
   t_spect_mc2:
-    title: Lu-177 NEMA phantom, Monte Carlo scatter
-    description: Scatter estimated by SIMIND inside the reconstruction of a measured scan
+    title: Lu-177 NEMA phantom, Monte Carlo reconstruction
+    description: Hybrid and full Monte Carlo (spectmc) with the 208 keV, the 113 keV or both photopeak windows
     credit: Siemens Symbia T2 scan of a NEMA IQ phantom (PyTomography tutorial data, Zenodo 15314460, CC BY 4.0)
     layers:
     - {name: CT, kind: ct, image: io.load_image(files_CT), window: phantom, units: HU}
-    - {name: MC, label: Monte Carlo scatter, kind: spect, array: recon_MC, affine: object_meta.affine, units: MBq·s}
+    - {name: "Full, 113 + 208 keV", label: "Full Monte Carlo, 113 + 208 keV", kind: spect, array: "final['full, 113 + 208 keV']", affine: object_meta.affine, units: kBq/mL}
+    - {name: "Full, 208 keV", label: "Full Monte Carlo, 208 keV", kind: spect, array: "final['full, 208 keV']", affine: object_meta.affine, units: kBq/mL}
+    - {name: "Full, 113 keV", label: "Full Monte Carlo, 113 keV", kind: spect, array: "final['full, 113 keV']", affine: object_meta.affine, units: kBq/mL}
+    - {name: "Hybrid, 113 + 208 keV", label: "Hybrid, 113 + 208 keV", kind: spect, array: "final['hybrid, 113 + 208 keV']", affine: object_meta.affine, units: kBq/mL}
+    - {name: "Hybrid, 208 keV", label: "Hybrid, 208 keV", kind: spect, array: "final['hybrid, 208 keV']", affine: object_meta.affine, units: kBq/mL}
+    - {name: "Hybrid, 113 keV", label: "Hybrid, 113 keV", kind: spect, array: "final['hybrid, 113 keV']", affine: object_meta.affine, units: kBq/mL}
+
+  t_spect_mc_ac225:
+    title: Ac-225 phantom, Monte Carlo reconstruction
+    description: One image of Ac-225 and its daughters, or two (the chain up to Bi-213, and Bi-213 onward), unfiltered (the viewer's Smoothing control smooths them)
+    credit: Siemens Symbia T2 scan of a NEMA IQ phantom (PyTomography tutorial data, Zenodo 15314460, CC BY 4.0)
+    layers:
+    - {name: CT, kind: ct, image: ct, window: phantom, units: HU}
+    - {name: "Full, 218 + 440 keV", label: "Full Monte Carlo, 218 + 440 keV", kind: spect, array: "final['full, 218 + 440 keV']", affine: object_meta.affine, units: kBq/mL, range: [0, 4]}
+    - {name: "Full, 440 keV", label: "Full Monte Carlo, 440 keV", kind: spect, array: "final['full, 440 keV']", affine: object_meta.affine, units: kBq/mL, range: [0, 4]}
+    - {name: "Full, 218 keV", label: "Full Monte Carlo, 218 keV", kind: spect, array: "final['full, 218 keV']", affine: object_meta.affine, units: kBq/mL, range: [0, 4]}
+    - {name: "Hybrid, 218 + 440 keV", label: "Hybrid, 218 + 440 keV", kind: spect, array: "final['hybrid, 218 + 440 keV']", affine: object_meta.affine, units: kBq/mL, range: [0, 4]}
+    - {name: "Hybrid, 440 keV", label: "Hybrid, 440 keV", kind: spect, array: "final['hybrid, 440 keV']", affine: object_meta.affine, units: kBq/mL, range: [0, 4]}
+    - {name: "Hybrid, 218 keV", label: "Hybrid, 218 keV", kind: spect, array: "final['hybrid, 218 keV']", affine: object_meta.affine, units: kBq/mL, range: [0, 4]}
+    - {name: "Full, Ac-225 before Bi-213", label: "Full Monte Carlo, two images: Ac-225 + daughters before Bi-213", kind: spect, array: "final['full, two images, Ac-225 + daughters before Bi-213']", affine: object_meta.affine, units: kBq/mL, range: [0, 4]}
+    - {name: "Full, Bi-213", label: "Full Monte Carlo, two images: Bi-213 + daughters", kind: spect, array: "final['full, two images, Bi-213 + daughters']", affine: object_meta.affine, units: kBq/mL, range: [0, 4]}
+    - {name: "Hybrid, Ac-225 before Bi-213", label: "Hybrid, two images: Ac-225 + daughters before Bi-213", kind: spect, array: "final['hybrid, two images, Ac-225 + daughters before Bi-213']", affine: object_meta.affine, units: kBq/mL, range: [0, 4]}
+    - {name: "Hybrid, Bi-213", label: "Hybrid, two images: Bi-213 + daughters", kind: spect, array: "final['hybrid, two images, Bi-213 + daughters']", affine: object_meta.affine, units: kBq/mL, range: [0, 4]}
 
   t_starguide:
     title: Tc-99m NEMA phantom, GE StarGuide
@@ -136,16 +160,16 @@ tutorials:
 
   t_ac225_simind_recon:
     title: Ac-225 Jaszczak phantom (SIMIND)
-    description: spectarf's PSF, with penetration and scatter in the collimator, next to a Gaussian PSF
+    description: spectmc's PSF, with penetration and scatter in the collimator, next to a Gaussian PSF
     credit: Monte Carlo data simulated with SIMIND (PyTomography tutorial data, Zenodo 15314460, CC BY 4.0)
     layers:
     - {name: Attenuation, kind: mu, array: amap, affine: object_meta.affine, units: 1/mm}
-    - {name: ARF PSF, label: spectarf PSF, kind: spect, array: recon_arf, affine: object_meta.affine, units: counts}
+    - {name: Monte Carlo PSF, label: spectmc PSF, kind: spect, array: recon_mc, affine: object_meta.affine, units: counts}
     - {name: Gaussian PSF, kind: spect, array: reconbad, affine: object_meta.affine, units: counts}
 
   t_ac225_dicom_recon:
     title: Ac-225 NEMA phantom
-    description: spectarf's PSF on a measured scan, smoothed with a 20 mm Gaussian, and unsmoothed
+    description: spectmc's PSF on a measured scan, smoothed with a 20 mm Gaussian, and unsmoothed
     credit: Siemens Symbia T2 scan of a NEMA IQ phantom (PyTomography tutorial data, Zenodo 15314460, CC BY 4.0)
     layers:
     - {name: CT, kind: ct, image: ct, window: phantom, units: HU}
@@ -217,6 +241,18 @@ tutorials:
     - {name: MLEM, label: MLEM 50, kind: spect, array: recon_mlem, affine: object_meta.affine, units: counts, scale_group: recon}
     - {name: KEM, label: "KEM 50, kernel from the PET intensities", kind: spect, array: recon_kem, affine: object_meta.affine, units: counts, scale_group: recon}
     - {name: DeepKEM, label: "KEM 50, deep-learned kernel", kind: spect, array: recon_deep_kem, affine: object_meta.affine, units: counts, scale_group: recon}
+
+  t_pinhole_spark:
+    title: Triple line source mouse phantom, Cubresa Spark (GATE)
+    description: Single-pinhole Tc-99m, OSEM with attenuation and the crystal's resolution, next to STIR's reconstruction
+    credit: GATE simulation by M. Strugari, from STIR's test pack (Apache 2.0)
+    # the capillaries run past both ends of the grid, so its first and last four slices hold their activity from outside
+    # it (in STIR's image too): every layer leaves them out
+    layers:
+    - {name: Attenuation, kind: mu, array: attenuation_map, affine: object_meta.affine, units: 1/mm, slices: [":", ":", "4:116"]}
+    - {name: OSEM, label: PyTomography OSEM 10 × 7, kind: spect, array: recon, affine: object_meta.affine, units: counts, range: [0, p99.98], slices: [":", ":", "4:116"]}
+    - {name: OSEM1x7, label: PyTomography OSEM 1 × 7, kind: spect, array: recon_1x7, affine: object_meta.affine, units: counts, range: [0, p99.98], scale_group: one, slices: [":", ":", "4:116"]}
+    - {name: STIR, label: "STIR's OSEM 1 × 7", kind: spect, array: recon_stir, affine: object_meta.affine, units: counts, range: [0, p99.98], scale_group: one, slices: [":", ":", "4:116"]}
 
   # ---------- PET ----------
   # The GATE tutorials show the phantom's MR on their own grid: read_gate placed the grid on it (the dataset registry),
