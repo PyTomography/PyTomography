@@ -133,8 +133,13 @@ class SPECTKernelPSFTransform(Transform):
     # -- configuration --------------------------------------------------------------------------------------------
     def _make_kernels(self, distances: np.ndarray, pixel_size: tuple[float, float], shape: tuple[int, int]) -> None:
         """Calls the kernel function, checks its shape, records the clipped share, clips and normalizes, in place. The
-        kernels keep the function's floating point type (``pytomography.dtype`` for other types)."""
-        k = torch.as_tensor(self.kernel_function(distances, pixel_size, shape)).to(self.device)
+        kernels keep the function's floating point type (``pytomography.dtype`` for other types; float32 for float64
+        on MPS, which has no float64)."""
+        k = torch.as_tensor(self.kernel_function(distances, pixel_size, shape))
+        mps = torch.device(self.device).type == 'mps'
+        if mps and k.dtype == torch.float64:
+            k = k.to(torch.float32)
+        k = k.to(self.device)
         if not k.is_floating_point():
             k = k.to(pytomography.dtype)
         if tuple(k.shape) != (len(distances), *shape):
@@ -142,8 +147,9 @@ class SPECTKernelPSFTransform(Transform):
         self.clipped_fraction = np.empty(k.shape[0])
         for i0 in range(0, k.shape[0], 32):        # a block of kernels at a time: one copy of them
             b = k[i0:i0 + 32]
-            total = b.abs().sum(dim=(1, 2), dtype=torch.float64)
-            negative = -b.clamp(max=0).sum(dim=(1, 2), dtype=torch.float64)
+            c = b.cpu() if mps else b              # the sums are in float64
+            total = c.abs().sum(dim=(1, 2), dtype=torch.float64)
+            negative = -c.clamp(max=0).sum(dim=(1, 2), dtype=torch.float64)
             self.clipped_fraction[i0:i0 + 32] = (negative / total.clamp(min=1e-300)).cpu().numpy()
             if self.clip_negative:
                 b.clamp_(min=0)
