@@ -4,6 +4,8 @@ FFT convolution is a direct one, the kernel axes run along r and z, the distance
 interpolates them, and Gaussian kernels give SPECTPSFTransform's projections."""
 from __future__ import annotations
 
+import os
+
 import numpy as np
 import pytest
 import torch
@@ -268,3 +270,28 @@ def test_osem_runs_with_the_kernels():
     truth[3:6, 3:6, 1:4] = 1.0
     recon = OSEM(PoissonLogLikelihood(system, system.forward(truth)))(n_iters=2, n_subsets=2)
     assert torch.isfinite(recon).all() and float(recon.sum()) > 0.0
+
+
+@pytest.mark.skipif(not torch.backends.mps.is_available() or os.environ.get('PYTOMOGRAPHY_TEST_DEVICE', 'mps') != 'mps',
+                    reason='needs an Apple GPU')
+@pytest.mark.parametrize('dtype', (torch.float32, torch.float64))
+def test_kernels_on_mps_project_as_on_the_cpu(dtype):
+    """MPS has no float64: the clipped share is computed in it on the CPU, and float64 kernels become float32."""
+    def kernels(distances, pixel_size, shape):
+        return random_kernels(dtype=dtype)(distances, pixel_size, shape) - 0.1      # some negative values to clip
+
+    obj, proj = metas(angles=(0.0, 40.0), radii_mm=(200.0, 210.0))
+    x = torch.rand(obj.shape, generator=torch.Generator().manual_seed(1))
+    results = []
+    for device in ('cpu', 'mps'):
+        pytomography.device = torch.device(device)
+        t = SPECTKernelPSFTransform(kernels)
+        H = SPECTSystemMatrix(obj2obj_transforms=[t], proj2proj_transforms=[], object_meta=obj, proj_meta=proj)
+        y = H.forward(x.to(device))
+        results.append((t.clipped_fraction, y.cpu().float(), H.backward(y).cpu().float()))
+    assert t.kernels.device.type == 'mps' and t.kernels.dtype == torch.float32
+    (clipped_cpu, *cpu), (clipped_mps, *mps) = results
+    assert clipped_cpu.min() > 0
+    np.testing.assert_allclose(clipped_mps, clipped_cpu, rtol=1e-5)
+    for a, b in zip(mps, cpu):
+        torch.testing.assert_close(a, b, rtol=1e-4, atol=1e-4 * float(b.max()))
