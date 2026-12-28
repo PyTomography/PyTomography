@@ -8,7 +8,9 @@ import torch
 from pytomography.algorithms import CGLS
 from pytomography.likelihoods import NegativeMSELikelihood, poisson_weights
 from pytomography.metadata import ObjectMeta, ProjMeta
+from pytomography.priors import AnatomyNeighbourWeight, LogCoshPrior, QuadraticPrior, TopNAnatomyNeighbourWeight
 from pytomography.projectors import SystemMatrix
+from pytomography.transforms.shared import GaussianFilter
 from scipy.sparse.linalg import cg
 
 
@@ -227,6 +229,71 @@ def test_preconditioner_must_be_positive_and_finite(bad):
     _, likelihood = problem(np.eye(3), np.ones(3))
     with pytest.raises(ValueError, match="preconditioner"):
         CGLS(likelihood, preconditioner=torch.full((3, 1, 1), bad, dtype=torch.float64))
+
+
+SHAPE = (4, 3, 2)
+
+
+def penalised_problem(**kwargs):
+    """Fewer bins than voxels, so that the penalty decides part of the image."""
+    rng = np.random.default_rng(23)
+    matrix, data = rng.uniform(0, 1, size=(18, 24)), rng.uniform(5, 20, 18)
+    system, likelihood = problem(matrix, data, **kwargs)
+    system.object_meta = ObjectMeta((4.0, 4.0, 6.0), SHAPE)
+    return matrix, data, likelihood
+
+
+def penalty_matrix(prior):
+    """The prior's gradient as a matrix, one column per voxel."""
+    prior.set_object_meta(ObjectMeta((4.0, 4.0, 6.0), SHAPE))
+    prior.set_beta_scale(1.0)
+    columns = []
+    for unit in torch.eye(24, device=pytomography.device):
+        prior.set_object(unit.reshape(SHAPE))
+        columns.append(prior(derivative_order=1).cpu().numpy().reshape(-1))
+    return np.stack(columns, axis=1)
+
+
+@pytest.mark.parametrize("preconditioned", [False, True])
+@pytest.mark.parametrize("anatomy", [False, True])
+def test_quadratic_prior_matches_the_penalised_normal_equations(preconditioned, anatomy):
+    rng = np.random.default_rng(29)
+    weights, scale = rng.uniform(0.1, 2, 18), 3.0
+    matrix, data, likelihood = penalised_problem(weights=torch.tensor(weights), scaling_constant=scale)
+    image = torch.tensor(rng.uniform(size=SHAPE), device=pytomography.device)
+    weight = AnatomyNeighbourWeight(image, lambda a, b: torch.exp(-(a - b) ** 2)) if anatomy else None
+    penalty = penalty_matrix(QuadraticPrior(0.7, weight=weight))
+    normal = scale * matrix.T @ (weights[:, None] * matrix) + penalty
+    expected = np.linalg.solve(normal, scale * matrix.T @ (weights * data))
+    preconditioner = torch.tensor(1 / np.diag(normal)).reshape(SHAPE) if preconditioned else None
+    prior = QuadraticPrior(0.7, weight=weight)
+    algorithm = CGLS(likelihood, preconditioner=preconditioner, prior=prior)
+    prior.set_beta_scale(0.25)  # as an algorithm with four subsets leaves it
+    algorithm(3, rtol=0)
+    reached = algorithm.normal_residual_norms[-1]
+    actual = algorithm(300, rtol=1e-11).cpu().numpy().reshape(-1)
+    assert algorithm.converged
+    assert algorithm.normal_residual_norms[0] == pytest.approx(reached)  # continued from the image of the first call
+    np.testing.assert_allclose(actual, expected, rtol=1e-7, atol=1e-8)
+
+
+def test_zero_beta_gives_the_unpenalised_iterates():
+    _, _, likelihood = penalised_problem()
+    for n in (1, 5):
+        torch.testing.assert_close(CGLS(likelihood, prior=QuadraticPrior(0.0))(n, rtol=0), CGLS(likelihood)(n, rtol=0))
+
+
+@pytest.mark.parametrize("make", [
+    lambda: LogCoshPrior(0.1),
+    lambda: QuadraticPrior(-0.1),
+    lambda: QuadraticPrior(0.1, delta=-1),
+    lambda: QuadraticPrior(0.1, obj2obj_transforms=[GaussianFilter(8.0)]),
+    lambda: QuadraticPrior(0.1, weight=TopNAnatomyNeighbourWeight(torch.arange(24.0).reshape(SHAPE) ** 2, 3)),
+], ids=["not quadratic", "negative beta", "negative delta", "transform", "one-way weights"])
+def test_priors_without_a_symmetric_linear_gradient_are_rejected(make):
+    _, _, likelihood = penalised_problem()
+    with pytest.raises(ValueError, match="CGLS"):
+        CGLS(likelihood, prior=make())
 
 
 @pytest.mark.gpu

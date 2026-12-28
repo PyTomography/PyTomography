@@ -10,7 +10,7 @@ alone. The priors here sum over the 26 nearest neighbours :math:`s` of each voxe
 * :class:`Prior`, :class:`NearestNeighbourPrior`, :class:`NeighbourWeight`: the base classes.
 
 Give a prior to :class:`~pytomography.algorithms.OSMAPOSL`, :class:`~pytomography.algorithms.BSREM` or
-:class:`~pytomography.algorithms.RBIMAP`.
+:class:`~pytomography.algorithms.RBIMAP`; :class:`~pytomography.algorithms.CGLS` takes a :class:`QuadraticPrior`.
 """
 
 from .prior import Prior
