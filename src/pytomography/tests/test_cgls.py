@@ -266,10 +266,14 @@ def test_quadratic_prior_matches_the_penalised_normal_equations(preconditioned, 
     normal = scale * matrix.T @ (weights[:, None] * matrix) + penalty
     expected = np.linalg.solve(normal, scale * matrix.T @ (weights * data))
     preconditioner = torch.tensor(1 / np.diag(normal)).reshape(SHAPE) if preconditioned else None
-    algorithm = CGLS(likelihood, preconditioner=preconditioner, prior=QuadraticPrior(0.7, weight=weight))
-    algorithm(3, rtol=0)  # the second call restarts from an image whose penalty is not zero
+    prior = QuadraticPrior(0.7, weight=weight)
+    algorithm = CGLS(likelihood, preconditioner=preconditioner, prior=prior)
+    prior.set_beta_scale(0.25)  # as an algorithm with four subsets leaves it
+    algorithm(3, rtol=0)
+    reached = algorithm.normal_residual_norms[-1]
     actual = algorithm(300, rtol=1e-11).cpu().numpy().reshape(-1)
     assert algorithm.converged
+    assert algorithm.normal_residual_norms[0] == pytest.approx(reached)  # continued from the image of the first call
     np.testing.assert_allclose(actual, expected, rtol=1e-7, atol=1e-8)
 
 
@@ -282,9 +286,10 @@ def test_zero_beta_gives_the_unpenalised_iterates():
 @pytest.mark.parametrize("make", [
     lambda: LogCoshPrior(0.1),
     lambda: QuadraticPrior(-0.1),
+    lambda: QuadraticPrior(0.1, delta=-1),
     lambda: QuadraticPrior(0.1, obj2obj_transforms=[GaussianFilter(8.0)]),
     lambda: QuadraticPrior(0.1, weight=TopNAnatomyNeighbourWeight(torch.arange(24.0).reshape(SHAPE) ** 2, 3)),
-], ids=["not quadratic", "negative beta", "transform", "one-way weights"])
+], ids=["not quadratic", "negative beta", "negative delta", "transform", "one-way weights"])
 def test_priors_without_a_symmetric_linear_gradient_are_rejected(make):
     _, _, likelihood = penalised_problem()
     with pytest.raises(ValueError, match="CGLS"):

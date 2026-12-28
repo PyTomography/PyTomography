@@ -12,8 +12,8 @@ from pytomography.priors import QuadraticPrior
 
 def _check_symmetric(prior: QuadraticPrior) -> None:
     """Raises ValueError unless the prior's gradient is a symmetric, positive semidefinite linear operator."""
-    if prior.beta < 0:
-        raise ValueError("CGLS requires a prior with non-negative beta")
+    if prior.beta < 0 or prior.delta <= 0:
+        raise ValueError("CGLS requires a prior with non-negative beta and positive delta")
     if prior.obj2obj_transforms:
         raise ValueError("CGLS takes no prior with obj2obj_transforms: its gradient is not symmetric")
     if torch.any(prior.FOV_scale != prior.FOV_scale.flatten()[0]):
@@ -97,9 +97,7 @@ class CGLS:
         if prior is not None:
             if not isinstance(prior, QuadraticPrior):
                 raise ValueError("CGLS requires a QuadraticPrior: the gradient of other priors is not linear")
-            prior.set_object_meta(self.system_matrix.object_meta)
-            prior.set_FOV_scale(self.system_matrix._get_prior_FOV_scale())
-            prior.set_beta_scale(1.0)
+            self._set_up_prior()
             _check_symmetric(prior)
         self.normal_residual_norms: list[float] = []
         self.converged = False
@@ -107,6 +105,11 @@ class CGLS:
 
     def _precondition(self, residual: torch.Tensor) -> torch.Tensor:
         return residual if self.preconditioner is None else self.preconditioner * residual
+
+    def _set_up_prior(self) -> None:
+        self.prior.set_object_meta(self.system_matrix.object_meta)
+        self.prior.set_FOV_scale(self.system_matrix._get_prior_FOV_scale())
+        self.prior.set_beta_scale(1.0)
 
     def _penalty_gradient(self, object: torch.Tensor) -> torch.Tensor | float:
         if self.prior is None:
@@ -142,6 +145,8 @@ class CGLS:
         weights = self.likelihood.weights
         weigh = (lambda y: y) if weights is None else (lambda y, w=weights.to(predicted): w * y)
         residual = data - predicted
+        if self.prior is not None:
+            self._set_up_prior()  # another algorithm may have used the prior since
         penalty = self._penalty_gradient(self.object_prediction)
         gradient = backward(weigh(residual)) - penalty
         tolerance = max(atol, rtol * float(torch.linalg.vector_norm(backward(weigh(data)))))
