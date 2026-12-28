@@ -25,8 +25,8 @@ def _check_symmetric(prior: QuadraticPrior) -> None:
         # voxels r with a neighbour s = r + shift inside the image, and those neighbours
         r = tuple(slice(max(0, -d), n - max(0, d)) for d, n in zip(shift, shape))
         s = tuple(slice(max(0, d), n - max(0, -d)) for d, n in zip(shift, shape))
-        there, back = (torch.as_tensor(prior.weight(d)).expand(shape) for d in (shift, tuple(-d for d in shift)))
-        if torch.any(there < 0) or torch.any(back < 0) or not torch.allclose(there[r], back[s]):
+        there, back = (torch.as_tensor(prior.weight(d), dtype=pytomography.dtype).expand(shape) for d in (shift, tuple(-d for d in shift)))
+        if torch.any(there < 0) or torch.any(back < 0) or not torch.allclose(there[r], back[s], atol=0):
             raise ValueError("CGLS requires neighbour weights that are non-negative and the same in both directions "
                              "(TopNAnatomyNeighbourWeight's are not)")
 

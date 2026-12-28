@@ -267,6 +267,7 @@ def test_quadratic_prior_matches_the_penalised_normal_equations(preconditioned, 
     expected = np.linalg.solve(normal, scale * matrix.T @ (weights * data))
     preconditioner = torch.tensor(1 / np.diag(normal)).reshape(SHAPE) if preconditioned else None
     algorithm = CGLS(likelihood, preconditioner=preconditioner, prior=QuadraticPrior(0.7, weight=weight))
+    algorithm(3, rtol=0)  # the second call restarts from an image whose penalty is not zero
     actual = algorithm(300, rtol=1e-11).cpu().numpy().reshape(-1)
     assert algorithm.converged
     np.testing.assert_allclose(actual, expected, rtol=1e-7, atol=1e-8)
