@@ -120,8 +120,9 @@ class CGLS:
 
         Stops when :math:`\|H^TW(g-s-Hf)\|_2 \leq \max(\mathrm{rtol}\|H^TW(g-s)\|_2,\mathrm{atol})` or after
         ``n_iters`` updates; with a prior, :math:`\nabla V(f)/\alpha` is subtracted from the normal residual on the
-        left. ``normal_residual_norms`` contains the initial norm and the norms after each update. ``iterations`` and ``converged`` describe this call. The final residual is recomputed from the image before
-        declaring convergence, since recursively updated residuals can drift in finite precision.
+        left. ``normal_residual_norms`` contains the initial norm and the norms after each update. ``iterations`` and
+        ``converged`` describe this call. The final residual is recomputed from the image before declaring
+        convergence, since recursively updated residuals can drift in finite precision.
 
         Args:
             n_iters (int): Maximum number of updates, non-negative.
