@@ -495,3 +495,142 @@ def test_read_petsird_grid_is_LPS_and_the_turn_is_in_the_scanner_lut():
     ids = reader._detector_id_map(scanner, info).numpy()
     assert np.abs(scanner_lut(info).double().numpy()[ids] - position).max() < 0.1
     assert info["rsector0_angle"] != 0                               # the generator's corner turn
+
+
+def test_dynamic_frames_match_independent_reads_and_reuse_metadata(tmp_path, monkeypatch):
+    """Real ETSI-generated binary file: the new iterator must not change detector ids or TOF bins."""
+    scanner = ring_scanner(num_modules_along_ring=6)
+    scanner.delayed_events_are_stored = True
+    path = tmp_path / "dynamic.petsird"
+    write_every_kind(path, scanner, seed=9)
+    edges = (0, .007, .008, .200, .201, .202, 1.)
+    expected = []
+    header = reader.read_header(path)
+    for a, b in zip(edges, edges[1:]):
+        p, grid, meta = read_petsird(path, time_interval=(a, b), header=header)
+        d, _, _ = read_petsird(path, time_interval=(a, b), events="delayeds", header=header)
+        expected.append((p, d, grid, meta))
+    calls = {"header": 0, "weights": 0}
+    for name, key in (("_read_header_and_stream_start", "header"), ("_sensitivity_weights", "weights")):
+        original = getattr(reader, name)
+
+        def counted(*args, original=original, key=key, **kwargs):
+            calls[key] += 1
+            return original(*args, **kwargs)
+        monkeypatch.setattr(reader, name, counted)
+
+    iterator = reader.iter_petsird_frames(path, edges, include_delayeds=True, half_life=10., reference_time=0.)
+    assert calls == {"header": 0, "weights": 0}  # lazy, no file I/O before iteration
+    frames = list(iterator)
+    assert calls == {"header": 1, "weights": 1}
+    assert len(frames) == len(edges) - 1
+    assert any(len(f.events) == 0 for f in frames)  # empty requests preserved
+    assert any(len(f.events) > 0 for f in frames)
+    for f, (p, d, grid, meta), a, b in zip(frames, expected, edges, edges[1:]):
+        assert (f.start, f.stop) == (a, b)
+        assert f.duration == pytest.approx(b - a)
+        assert f.midpoint == pytest.approx((a + b) / 2)
+        assert f.events.dtype == torch.int32
+        assert torch.equal(f.events, p)
+        assert torch.equal(f.delayeds, d)
+        assert f.object_meta.shape == grid.shape and f.object_meta.dr == grid.dr
+        assert torch.equal(f.proj_meta.weights_sensitivity, meta.weights_sensitivity)
+        assert f.proj_meta.weights_sensitivity is frames[0].proj_meta.weights_sensitivity
+        assert f.proj_meta.scanner_lut is frames[0].proj_meta.scanner_lut
+        assert f.object_meta is frames[0].object_meta
+        assert f.proj_meta.detector_ids is f.events
+        assert f.proj_meta.duration is None  # nominal frame width is not measured live time
+    full, _, _ = read_petsird(path, time_interval=(edges[0], edges[-1]), header=header)
+    assert torch.equal(torch.cat([f.events for f in frames]), full)
+
+
+@pytest.mark.parametrize("edges", [(), (0,), (0, 0), (1, 0), (-1, 1), (0, float("inf")),
+                                  (0, float("nan")), (.0001, .0002), (0, 2**64)])
+def test_invalid_dynamic_schedule_is_rejected_before_open(edges):
+    with pytest.raises(ValueError, match="frame_edges"):
+        next(reader.iter_petsird_frames("does-not-exist.petsird", edges))
+
+
+@pytest.mark.parametrize("half_life", [0., -1., float("nan"), float("inf")])
+def test_invalid_half_life_is_rejected_before_open(half_life):
+    with pytest.raises(ValueError, match="half_life"):
+        next(reader.iter_petsird_frames("does-not-exist.petsird", [0, 1], half_life=half_life))
+
+
+def test_dynamic_reference_time_must_be_finite():
+    with pytest.raises(ValueError, match="reference_time"):
+        next(reader.iter_petsird_frames("does-not-exist.petsird", [0, 1], reference_time=float("nan")))
+
+
+@pytest.mark.parametrize("start,stop,half_life,ref", [
+    (0., 600., 6586.2, 0.), (600., 1200., 6586.2, 0.), (0., 5., 5., 2.5),
+    (100., 100.001, 1e15, -100.), (300., 900., 302., 1500.),
+])
+def test_dynamic_decay_metadata_matches_integrated_exponential(start, stop, half_life, ref):
+    from scipy.integrate import quad
+    # Independent quadrature of the activity relative to reference, not the same closed-form expression.
+    mean = quad(lambda t: 2. ** (-(t - ref) / half_life), start, stop)[0] / (stop - start)
+    assert reader._frame_decay_factor(start, stop, half_life, ref) * mean == pytest.approx(1., rel=1e-12)
+
+
+def test_dynamic_decay_without_half_life_is_unity():
+    assert reader._frame_decay_factor(0., 1., None, 0.) == 1.
+
+
+def test_dynamic_file_mutation_stops_iteration(tmp_path):
+    path = tmp_path / "dynamic.petsird"
+    scanner = ring_scanner(num_modules_along_ring=6)
+    write_every_kind(path, scanner, seed=4)
+    iterator = reader.iter_petsird_frames(path, [0., 1., 2.])
+    first = next(iterator)
+    assert first.delayeds is None and first.decay_factor == 1.
+    before = path.stat()
+    os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns + 10**9))
+    with pytest.raises(ValueError, match="file changed"):
+        next(iterator)
+
+
+def test_dynamic_delayed_request_requires_delayed_data(tmp_path):
+    scanner = ring_scanner(num_modules_along_ring=6)
+    scanner.delayed_events_are_stored = False
+    path = tmp_path / "dynamic.petsird"
+    write(path, scanner, [(0, 10, {})])
+    with pytest.raises(ValueError, match="stores no delayed coincidences"):
+        next(reader.iter_petsird_frames(path, [0., 1.], include_delayeds=True))
+
+
+def test_public_seconds_conversion_respects_exact_millisecond_boundary(tmp_path):
+    """2.007 * 1000 rounds above 2007 in binary floating point. Do not lose that block."""
+    scanner = ring_scanner(num_modules_along_ring=6)
+    path = tmp_path / "dynamic.petsird"
+    b0 = make_detection_bin(scanner, 0, expanded(0, 0, 0))
+    b1 = make_detection_bin(scanner, 0, expanded(3, 1, 0))
+    events = [(b0, b1, 0)]
+    write(path, scanner, [(2006, 2007, {(0, 0): events}),
+                          (2007, 2008, {(0, 0): events * 2}),
+                          (2008, 2009, {(0, 0): events * 3})])
+    # An independent, raw millisecond count: the block at 2007 starts the second frame.
+    assert [len(reader._detector_ids(path, time_interval_ms=window)) for window in
+            [(2006, 2007), (2007, 2009)]] == [1, 5]
+    counts = [len(read_petsird(path, time_interval=window)[0]) for window in
+              [(2.006, 2.007), (2.007, 2.009)]]
+    assert counts == [1, 5]
+    assert [len(f.events) for f in reader.iter_petsird_frames(path, [2.006, 2.007, 2.009])] == [1, 5]
+
+
+@pytest.mark.parametrize("tof_bins,min_rsector_difference", [(1, 0), (5, 2)])
+def test_dynamic_frames_preserve_no_tof_shape_or_rsector_filter(tmp_path, tof_bins, min_rsector_difference):
+    scanner = ring_scanner(num_modules_along_ring=6, number_of_tof_bins=tof_bins)
+    path = tmp_path / "dynamic.petsird"
+    bin_ = lambda module: make_detection_bin(scanner, 0, expanded(module, 0, 0))
+    # In this generator the two axial modules are adjacent in the enumeration,
+    # so module 1 shares the rsector of 0 and module 6 is opposite.
+    events = [(bin_(0), bin_(1), 0), (bin_(0), bin_(6), 0)]
+    write(path, scanner, [(0, 100, {(0, 0): events}), (100, 200, {(0, 0): events})])
+    frames = list(reader.iter_petsird_frames(path, [0, .1, .2], min_rsector_difference=min_rsector_difference))
+    for frame in frames:
+        expected, _, _ = read_petsird(path, time_interval=(frame.start, frame.stop),
+                                      min_rsector_difference=min_rsector_difference)
+        assert torch.equal(frame.events, expected)
+        assert frame.events.shape[1] == (2 if tof_bins == 1 else 3)
+        assert len(frame.events) == (2 if min_rsector_difference == 0 else 1)
