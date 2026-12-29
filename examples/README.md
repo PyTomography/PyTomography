@@ -35,6 +35,7 @@ docs lists every dataset.
 | [`spect/19_cgls_on_a_patient.py`](spect/19_cgls_on_a_patient.py) | Conjugate gradients for least squares on a two-bed Lu-177 PSMA patient, beside OSEM: the exact transpose it needs, when to stop, a diagonal preconditioner, weighted least squares, and its negative values. [Tutorial](https://pytomography.readthedocs.io/en/latest/notebooks/t_cgls.html) |
 | [`spect/20_kernel_em_with_a_pet_prior.py`](spect/20_kernel_em_with_a_pet_prior.py) | Lu-177 SPECT of the Zubal phantom reconstructed with kernels from a Ga-68 PET image: one from its intensities, one learned by a 3D U-Net, beside MLEM. [Tutorial](https://pytomography.readthedocs.io/en/latest/notebooks/t_kernel_deep_kernel_spect_recon.html) |
 | [`spect/21_pinhole_spect_cubresa_spark.py`](spect/21_pinhole_spect_cubresa_spark.py) | A single-pinhole preclinical scan of three Tc-99m line sources, simulated in GATE, reconstructed with OSEM and checked against STIR's reconstruction of the same data. [Tutorial](https://pytomography.readthedocs.io/en/latest/notebooks/t_pinhole_spark.html) |
+| [`spect/22_paired_low_count_bias_and_noise.py`](spect/22_paired_low_count_bias_and_noise.py) | Compare OSEM and conjugate-gradient reconstructions using paired Poisson draws, known source volumes, and independent ensemble noise. [Tutorial](https://pytomography.readthedocs.io/en/latest/notebooks/t_jaszczak_low_count.html) |
 
 ## PET
 

@@ -1,0 +1,45 @@
+{
+  "case": "Lu177",
+  "peak_energy_keV": 208.0,
+  "native_views": 128,
+  "used_views": 4,
+  "grid_factor": 2,
+  "used_shape": [
+    64,
+    64,
+    64
+  ],
+  "expected_peak_counts": 283115.6875,
+  "source_volumes_mL": {
+    "1": 195.4322,
+    "2": 33.5103,
+    "3": 4.1888,
+    "BKG": 6048.0
+  },
+  "quadrature_volumes_mL": {
+    "sphere_72": 195.581952,
+    "sphere_40": 33.495551999999996,
+    "sphere_20": 4.181760000000001
+  },
+  "roi_voxels": {
+    "sphere_72": 184,
+    "sphere_40": 32,
+    "sphere_20": 4,
+    "background": 3267
+  },
+  "calibration": 147.2734625607875,
+  "expected_primary_counts": 215052.40625,
+  "repeats": 2,
+  "iterations": [
+    1,
+    2
+  ],
+  "fractions": [
+    1.0,
+    0.01
+  ],
+  "n_subsets": 2,
+  "view_stride": 32,
+  "base_seed": 2901,
+  "model": "parallel-hole Gaussian PSF + attenuation + TEW scatter"
+}

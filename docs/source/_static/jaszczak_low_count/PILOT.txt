@@ -1,0 +1,29 @@
+Issue #487: paired low-count simulation workflow, PRELIMINARY results only.
+Upstream base: PyTomography development dc00f6fda033124ed2a135fc7c8e9d79ec6bd915.
+Source archive DOI: 10.5281/zenodo.15314460, CC BY 4.0.
+Official pinned archive range [64,710598502) SHA256:
+64ef103e5701ffb73581d1a90212072204c833cdcfe2d4008109cc761625a510
+Central directory SHA256: 6f3fb65368580bd49e5a06de8f9072c76eb49c7175cf49ee46131c2fdc8d0b03
+Members were extracted from this verified range and their ZIP CRCs checked.
+provenance.json records individually computed SHA256 hashes of the study inputs.
+No patient data were read or released. The six-sphere SYME results.res hash
+is included for the documented discrepancy, but its projections were not used.
+
+CPU command for this pilot:
+  OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 python -m pytomography.utils.jaszczak_study --data <verified SIMIND-Jaszak folder> --output <new output folder> --fractions 1 .01 --repeats 2 --iterations 1 2 --subsets 2 --view-stride 32 --grid-factor 2
+
+This was PyTorch 2.8.0+CPU, four of 128 source views and 64^3 (9.6 mm)
+summed projection bins / averaged attenuation. All 8 paired acquisitions
+completed. raw.jsonl is the directly recorded per-ROI output (192 records);
+summary.json was produced by the completed job. The paired contrasts and
+independent checks were computed afterward from the unchanged raw artifact.
+The signed forward/adjoint test was separately executed on the same
+coarse-grid paired operators, not used to adjust their predictions.
+No confidence intervals are reported for two draws. The initial 128^3
+reduced-view attempt was stopped because the shared CPU was too slow;
+it produced zero complete paired acquisitions and is not included.
+Reference peak counts are the corresponding tutorial rates multiplied by
+their respective exposure factors, not matched absolute counts or doses.
+The full grid of 5 fractions, 24 independent realisations, all native views
+and 6 checkpoints has not been run. The optional matched reference count
+arm can isolate absolute count effects and likewise needs execution.
