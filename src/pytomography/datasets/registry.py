@@ -151,7 +151,7 @@ DATASETS = {
     "SPECT/SIMIND-Jaszak": {
         "title": "SIMIND simulations of a Jaszczak phantom (Lu-177 and the Ac-225 decay chain)",
         **_SPECT_2025_DATASET,
-        "tutorials": ["t_siminddata", "t_algorithms", "t_accuracy_known_truth", "t_spect_mc", "t_ac225_simind_recon"],
+        "tutorials": ["t_siminddata", "t_algorithms", "t_accuracy_known_truth", "t_spect_mc", "t_ac225_simind_recon", "t_jaszczak_low_count"],
         "parts": [
             {"kind": "zip_range", **_SPECT_2025, "prefix": "SPECT/SIMIND-Jaszak/", "exclude": ["*.pkl"],
              "ranges": [[64, 710598502, "64ef103e5701ffb73581d1a90212072204c833cdcfe2d4008109cc761625a510"]],
