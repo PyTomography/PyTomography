@@ -27,8 +27,10 @@ from __future__ import annotations
 
 import math
 import os
+from dataclasses import dataclass
+from decimal import Decimal
 from pathlib import Path
-from typing import Sequence
+from typing import Iterator, Sequence
 
 import numpy as np
 import torch
@@ -363,6 +365,19 @@ def _detector_id_map(scanner, info: dict, tolerance: float = 0.25) -> torch.Tens
     return torch.from_numpy(ids.astype(np.int64))
 
 
+def _seconds_to_ms_edge(seconds: float) -> int | float:
+    """Ceiling conversion of a requested time in s to the integer millisecond clock.
+
+    Multiplying binary floats can move an exact millisecond boundary to the next
+    block (e.g. 2.007 * 1000 -> 2007.0000000000002). Use the decimal representation
+    of the supplied seconds, before rounding, so that half-open frame edges agree.
+    """
+    seconds = float(seconds)
+    if not math.isfinite(seconds):
+        return seconds
+    return math.ceil(Decimal(str(seconds)) * 1000)
+
+
 def _time_window(time_interval) -> tuple[np.uint64, np.uint64]:
     """[t0, t1) in whole ms: a time block starting at s ms (an integer) is in [start, stop) if t0 <= s < t1."""
     top = 2**64 - 1
@@ -370,6 +385,8 @@ def _time_window(time_interval) -> tuple[np.uint64, np.uint64]:
         return np.uint64(0), np.uint64(top)
 
     def edge(t):
+        if isinstance(t, (int, np.integer)):
+            return min(top, max(0, int(t)))
         t = float(t)
         if math.isnan(t):
             raise ValueError("time_interval holds NaN")
@@ -601,7 +618,8 @@ def read_petsird(
                           tolerance=tolerance)
     if min_rsector_difference:
         info = scanner_info(info, min_rsector_difference=min_rsector_difference)
-    window_ms = None if time_interval is None else (1000 * time_interval[0], 1000 * time_interval[1])  # PETSIRD's ms
+    window_ms = (None if time_interval is None else
+                 (_seconds_to_ms_edge(time_interval[0]), _seconds_to_ms_edge(time_interval[1])))
     tof = scanner.tof_bin_edges[0][0].number_of_bins() > 1
     detector_ids = _detector_ids(path, read_tof=tof, delayeds=events == "delayeds", time_interval_ms=window_ms,
                                  info=info, header=header)
@@ -612,3 +630,169 @@ def read_petsird(
                                      modality="PT", units="counts")
     proj_meta = PETLMProjMeta(detector_ids, info, tof_meta=tof_meta, weights_sensitivity=weights)
     return detector_ids, object_meta, proj_meta
+
+
+@dataclass(frozen=True)
+class PETSIRDFrame:
+    """One requested dynamic PET frame, with PyTomography's usual reader form.
+
+    Attributes:
+        start (float): Requested start time, in s relative to the PETSIRD acquisition clock.
+        stop (float): Requested exclusive stop time, in s on the same clock.
+        events (torch.Tensor): Int32 prompts, shape [N, 2] or [N, 3] (with TOF), on CPU.
+        object_meta (ObjectMeta): Reconstruction grid (mm), the same read-only grid for all frames.
+        proj_meta (PETLMProjMeta): Projection metadata for this frame's prompts; scanner geometry and
+            sensitivity tensors are shared between frames and should not be modified in place.
+        delayeds (torch.Tensor | None): Optional int32 delayed coincidences, shape [M, 2] or [M, 3],
+            on CPU, read over the identical interval. None if not requested.
+        decay_factor (float): Dimensionless multiplier for a frame-average activity rate to a
+            common reference time, under pure exponential decay and continuous acquisition.
+    """
+    start: float
+    stop: float
+    events: torch.Tensor
+    object_meta: ObjectMeta
+    proj_meta: PETLMProjMeta
+    delayeds: torch.Tensor | None
+    decay_factor: float
+
+    @property
+    def duration(self) -> float:
+        """Requested frame width in s, not a measured live time."""
+        return self.stop - self.start
+
+    @property
+    def midpoint(self) -> float:
+        """Requested frame midpoint in s."""
+        return self.start + self.duration / 2
+
+
+def _frame_decay_factor(start: float, stop: float, half_life: float | None, reference_time: float) -> float:
+    """Convert a frame-average pure exponential decay rate to the rate at the reference; all times in s."""
+    if half_life is None:
+        return 1.
+    rate = math.log(2.) / half_life
+    width = rate * (stop - start)
+    if not math.isfinite(width) or not math.isfinite(rate):
+        raise ValueError("decay factor is outside floating point range")
+    # expm1 avoids catastrophic cancellation for short frames / long half-lives.
+    average_to_start = width / -math.expm1(-width) if width > 0 else 1.
+    try:
+        factor = math.exp(rate * (start - reference_time)) * average_to_start
+    except OverflowError as exc:
+        raise ValueError("decay factor is outside floating point range") from exc
+    if not math.isfinite(factor) or factor <= 0:
+        raise ValueError("decay factor is outside floating point range")
+    return factor
+
+
+def iter_petsird_frames(
+    path: str | os.PathLike,
+    frame_edges: Sequence[float],
+    *,
+    object_meta: ObjectMeta | None = None,
+    include_delayeds: bool = False,
+    half_life: float | None = None,
+    reference_time: float = 0.,
+    up: str = "+x",
+    towards_bed: str = "+z",
+    patient_position: str = "HFS",
+    min_rsector_difference: int = 0,
+    tolerance: float = 0.25,
+) -> Iterator[PETSIRDFrame]:
+    """Yield consecutive dynamic PET frames without materialising the full scan's events.
+
+    The same scanner description, sensitivity weights, lookup table and reconstruction grid are
+    prepared once. Prompts, and optionally delayed coincidences, are read for one frame at a
+    time. Empty frames are returned, not dropped. The binary reader selects whole PETSIRD time
+    blocks by their start in the half-open interval [start, stop), not individual event times.
+    Choose frame edges aligned with the acquisition's time blocks for quantitative reconstruction.
+    Each frame reuses the existing two-pass compiled reader (it scans the prefix again);
+    this does not claim single-pass I/O. Drop each frame/reconstruction before requesting the next
+    one if memory is limited. Shared scanner tensors and the object grid are read-only.
+
+    Args:
+        path (str | os.PathLike): A complete, unchanged PETSIRD 0.9 file.
+        frame_edges (Sequence[float]): Finite, strictly increasing nonnegative frame edges in s,
+            on the PETSIRD acquisition clock; at least two edges. Time resolution is 1 ms.
+        object_meta (ObjectMeta | None, optional): Reconstruction grid (dr in mm and shape); its
+            centre and frame are set by the reader, as in :func:`read_petsird`.
+        include_delayeds (bool, optional): Also read the delayed coincidences for each frame.
+            Defaults to False; if True, the file must store delayeds.
+        half_life (float | None, optional): Radionuclide physical half-life in s. None disables
+            decay correction metadata. The raw events and sensitivity weights never change.
+        reference_time (float, optional): Reference time for decay correction in s on the same
+            clock (can precede the scan). Defaults to 0.
+        up (str, optional): Gantry axis pointing up; see :func:`read_petsird`.
+        towards_bed (str, optional): Gantry axis pointing towards the bed; see :func:`read_petsird`.
+        patient_position (str, optional): HFS, FFS, HFP or FFP; see :func:`read_petsird`.
+        min_rsector_difference (int, optional): Minimum circular module separation, as in
+            :func:`read_petsird`. Defaults to 0.
+        tolerance (float, optional): Largest crystal mapping error allowed, in mm. Defaults to 0.25.
+
+    Yields:
+        PETSIRDFrame: One frame's events and metadata. The requested frame width is not the
+        measured acquisition live time: `proj_meta.duration` remains unset. If an image is
+        proportional to integrated counts over a complete frame, first divide by its duration
+        (in s), then multiply by `decay_factor`. Do not apply the factor to already corrected data.
+        Absolute calibration, live-time correction, attenuation, scatter and randoms treatment
+        are separate requirements, and changing tracer uptake is not corrected by physical
+        decay alone.
+
+    Raises:
+        ValueError: If the frame schedule or half-life is invalid or the scan changes during
+            iteration; scanner and file errors are propagated from the usual PETSIRD reader.
+    """
+    try:
+        if isinstance(frame_edges, (str, bytes)):
+            raise TypeError("expected numeric frame edges")
+        edges = tuple(float(t) for t in frame_edges)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("frame_edges must be a sequence of finite times in s") from exc
+    if (len(edges) < 2 or any(not math.isfinite(t) or t < 0 or t * 1000 >= 2**64 - 1 for t in edges)
+            or any(a >= b for a, b in zip(edges, edges[1:]))):
+        raise ValueError("frame_edges must be finite, nonnegative and strictly increasing, with at least two edges")
+    # Disallow intervals that collapse to the same millisecond in the format's time resolution.
+    milliseconds = tuple(_seconds_to_ms_edge(t) for t in edges)
+    if any(a >= b for a, b in zip(milliseconds, milliseconds[1:])):
+        raise ValueError("frame_edges collapse at PETSIRD's millisecond time resolution")
+    if half_life is not None:
+        half_life = float(half_life)
+        if not math.isfinite(half_life) or half_life <= 0:
+            raise ValueError("half_life must be finite and positive, in s")
+    reference_time = float(reference_time)
+    if not math.isfinite(reference_time):
+        raise ValueError("reference_time must be finite, in s")
+    factors = tuple(_frame_decay_factor(a, b, half_life, reference_time) for a, b in zip(edges, edges[1:]))
+
+    file_key = _file_key(path)
+    header = read_header(path)
+    scanner = header.scanner
+    if include_delayeds and not scanner.delayed_events_are_stored:
+        raise ValueError("this PETSIRD file stores no delayed coincidences")
+    info = _detector_info(scanner, up=up, towards_bed=towards_bed, patient_position=patient_position,
+                          tolerance=tolerance)
+    if min_rsector_difference:
+        info = scanner_info(info, min_rsector_difference=min_rsector_difference)
+    tof = scanner.tof_bin_edges[0][0].number_of_bins() > 1
+    tof_meta = _tof_meta(scanner) if tof else None
+    grid = reader_object_meta(object_meta, default_grid(info), centre=(0., 0., 0.), frame="scanner",
+                              modality="PT", units="counts")
+    scanner_positions = scanner_lut(info).cpu()
+    weights = _sensitivity_weights(scanner, info=info)
+
+    for index, (start, stop, factor) in enumerate(zip(edges, edges[1:], factors)):
+        if _file_key(path) != file_key:
+            raise ValueError("PETSIRD file changed during frame iteration")
+        window = (milliseconds[index], milliseconds[index + 1])
+        prompts = keep_rsector_difference(
+            _detector_ids(path, read_tof=tof, time_interval_ms=window, info=info, header=header), info)
+        delayeds = (keep_rsector_difference(
+            _detector_ids(path, read_tof=tof, delayeds=True, time_interval_ms=window, info=info, header=header), info)
+            if include_delayeds else None)
+        if _file_key(path) != file_key:
+            raise ValueError("PETSIRD file changed during frame iteration")
+        metadata = PETLMProjMeta(prompts, info, scanner_LUT=scanner_positions, tof_meta=tof_meta,
+                                 weights_sensitivity=weights)
+        yield PETSIRDFrame(start, stop, prompts, grid, metadata, delayeds, factor)
+        del prompts, delayeds, metadata

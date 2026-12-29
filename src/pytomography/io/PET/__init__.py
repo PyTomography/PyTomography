@@ -10,6 +10,7 @@ Readers:
 * :func:`read_gate`: the coincidences of a GATE simulation (its ROOT output and geometry macro);
 * :func:`read_petsird`: list mode in PETSIRD 0.9, the format of the Emission Tomography Standardization Initiative
   (ETSI), whose header ETSI's ``petsird`` package reads (``pip install "pytomography[petsird]"``);
+* :func:`iter_petsird_frames`: consecutive dynamic PET frames, with shared scanner metadata and decay factors;
 * :func:`read_ge_hdf5` and :func:`read_ge_corrections`: GE list mode (HDF5) and GE's corrections for it.
 
 The scanner:
@@ -38,5 +39,5 @@ from .shared import (listmode_to_sinogram, sinogram_to_listmode, smooth_randoms_
                      sinogram_spacing,
                      normalization_sinogram, remove_events_outside, LazySinogram)
 from .gate import read_gate, gate_normalization, gate_image
-from .petsird import read_petsird
+from .petsird import read_petsird, iter_petsird_frames, PETSIRDFrame
 from .ge import read_ge_hdf5, read_ge_corrections
