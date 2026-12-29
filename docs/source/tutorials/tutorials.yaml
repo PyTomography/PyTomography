@@ -188,6 +188,14 @@ sections:
     summary: A single-pinhole preclinical scan of three Tc-99m line sources, simulated in GATE, reconstructed with OSEM and checked against STIR's reconstruction of the same data.
     datasets:
     - SPECT/GATE-Spark-LineSources
+  - notebook: t_jaszczak_low_count
+    title: Paired low-count bias and noise
+    modality: SPECT
+    data: SIMIND
+    topic: Quantification
+    summary: Compare OSEM and conjugate-gradient reconstructions using paired Poisson draws, known source volumes, and independent ensemble noise.
+    datasets:
+    - SPECT/SIMIND-Jaszak
 - title: PET
   tutorials:
   - notebook: t_pet_introduction
