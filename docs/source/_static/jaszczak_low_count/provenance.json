@@ -1,0 +1,73 @@
+{
+  "dataset": "SPECT/SIMIND-Jaszak",
+  "doi": "10.5281/zenodo.15314460",
+  "licence": "CC BY 4.0",
+  "pytomography": "4.1.0",
+  "torch": "2.8.0+cpu",
+  "python": "3.12.16",
+  "device": "cpu",
+  "files": {
+    "lu177/results.res": "bcfab245b39f42f64773ec4dc10bdd76091b3f8e9813faa0ec9fa416e7278440",
+    "lu177/tot_w4.a00": "4bd2ed6f7e3f70e85517f9b14f151f48bf814e8e172e2219d3cdb9e8894b13e3",
+    "lu177/tot_w4.h00": "b9d90ae3070adf3d2d8f3b1f338d545a7774057764089cab71035bd23d87b134",
+    "lu177/tot_w5.a00": "218c07f5d320fa76c8c023d11de1014effb73d2d35721021f5d30f6d1658f9d6",
+    "lu177/tot_w5.h00": "2762b3719a4e5532fe4dd356ad49634d928017581adde99691243cf7a1d05c05",
+    "lu177/tot_w6.a00": "e46639f75b74f4fbd7aa21f880f4f5018a2b9a9762838373957527012db24408",
+    "lu177/tot_w6.h00": "684962e9c5b9b82fe8c7547c30346e722996c15d8cf693a4f885ef4f5e8baf58",
+    "ac225/results.res": "55ce8a03ecaad2b6f758b56c0c7a1c78418c6b29ef40313f324b671a1194e637",
+    "ac225/tot_w10.a00": "73ae24612ed0583bce55f36311670c8ffc8c1a5b7a47bd60c57268e9c00c1693",
+    "ac225/tot_w10.h00": "ed05a62600e2f00abec14c40735a295e6409444cc345603f1d08f73480481bc3",
+    "ac225/tot_w11.a00": "b357677a1e1007d5be78da5003b906402587a4fb3172cfb01c3fe1ba3d4f38f8",
+    "ac225/tot_w11.h00": "73980c2c6e667131e326a7a7ec75757e11fc6566acd55b5de2031ab06a7841eb",
+    "ac225/tot_w14.a00": "fbf756198b206a98fd600eff70ae91150289119785b97d9602128a0bd2830d8b",
+    "ac225/tot_w14.h00": "0fccf57e8550fd81a12821286d9871876cb1639c185c1d2755e02b54619a893b",
+    "bi213/results.res": "f66b730f7345bd3e1dc1ec866df5e44fde45a21999e2acaee1a01ac841d3cbd1",
+    "bi213/tot_w10.a00": "09d622d46efe2d276b97b6a0630fc5c51fa07d66b0419cc209fb6dc2c3b5c335",
+    "bi213/tot_w10.h00": "b18009b212582f51ea742ff8d04c17758d3dde433b606a9d8d560e89b923d348",
+    "bi213/tot_w11.a00": "6bd35dd4f52f47ea9deab9d85489a9168952a759e86dde141fcfa9bdbbae1991",
+    "bi213/tot_w11.h00": "f75a5122bb747dfe370460a57dd32c8e4875af90a9a6368dd6dec96e955eb440",
+    "bi213/tot_w14.a00": "999003535dc5a13223a0a594e01ef0d953af6e4dec462351b0ad5d9e4579802d",
+    "bi213/tot_w14.h00": "2c3ce3b8fbabb185d3282477982f6a3abb6be697ea0d1fbd46fdf4682c3ebfc6",
+    "fr221/results.res": "13267060350314bc84cd450a29b1077d5264ca2b42d7a01e2db047e56f55ecfc",
+    "fr221/tot_w10.a00": "75583f71788d83df5299c5ae42fa2b9185474bfcd0e3ecdf57c897a0bc89dce1",
+    "fr221/tot_w10.h00": "d6722b5559b2afad97d42799f298b80244724d3f5417cdde4ec3ff48efbc810d",
+    "fr221/tot_w11.a00": "fc0230c103ca1ff0e3627ee7d0726023a0c18df0e73a5d6a9a1e509b89701b59",
+    "fr221/tot_w11.h00": "7e3ad8fa32001e22ce216930ed60352de7705ca364dea0bdb1526c436b7e3914",
+    "fr221/tot_w14.a00": "0434e677406336fbd0c6ff1ec01fcadf665d7ba7f1cc752dda7b2c97229f5831",
+    "fr221/tot_w14.h00": "4a31aa829479e62b18a299ae08f970fb190024dc3d91e6129e4dc792de39fb98",
+    "tl209/results.res": "2302aad32a6bffa6a9505b95d00025164388c2113be0baa58a45a492cc86c08a",
+    "tl209/tot_w10.a00": "2797850b9058b72b5b6fad1f85a49a3708330f10bb7b734cbf1680ad42ca2a55",
+    "tl209/tot_w10.h00": "76418d0bc60b5961035de53602f9131d017ec4ad1460c866d3d91702d73e06dc",
+    "tl209/tot_w11.a00": "cfa2424de45673e9319d2dc75850fc77a2f8b44dd288f782dd8567fbc88315ed",
+    "tl209/tot_w11.h00": "f890e8bc7e203a882d13503a2a51f878bfaf86d15c45cccb4124c56c1b86cf82",
+    "tl209/tot_w14.a00": "e61f5687100b6cb5760f08b0962c08860473dd0d2b603da9a7fa8b34df9abf11",
+    "tl209/tot_w14.h00": "6487e8eecb586df25633b205493dc168f3da06ab7ddb61bb8945be9f2da32bc2",
+    "attenuation_maps/amap208.hct": "238f3d32da79d6a1243e930deb16806d244d1b9458d576a55b60a1e10b0857f5",
+    "attenuation_maps/amap208.ict": "b99c95c7ab62133041ef07020fc9a1d3f7a50daac9d7886b12188b308dcc0be0",
+    "attenuation_maps/amap440.hct": "a876987e32cde0d08f2c86fff135ad32c0c0589b53a93b91c0fe7d278e076199",
+    "attenuation_maps/amap440.ict": "28d8bdd10c4d8ff5eb973e32bf80dca472dc1847a97d8b6a8955100af2262ac9",
+    "lu177_SYME_jaszak/results.res": "e07a0357cb1d2b0a88037a02397a51e8d2af7f835b2fbf2f1fe4d0d139f7189b"
+  },
+  "args": {
+    "data": "<verified public SIMIND-Jaszak folder>",
+    "output": "<new output folder>",
+    "cases": [
+      "Lu177",
+      "Ac225"
+    ],
+    "fractions": [
+      1.0,
+      0.01
+    ],
+    "repeats": 2,
+    "iterations": [
+      1,
+      2
+    ],
+    "subsets": 2,
+    "view_stride": 32,
+    "grid_factor": 2,
+    "base_seed": 2901
+  },
+  "path_note": "The original local input and output paths are omitted; hashes and numerical settings are unchanged."
+}

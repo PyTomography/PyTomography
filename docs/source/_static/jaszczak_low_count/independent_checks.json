@@ -1,0 +1,36 @@
+{
+  "raw_rows": 192,
+  "paired_acquisitions": 8,
+  "summary_groups": 96,
+  "contrasts": 64,
+  "checks": {
+    "Lu177": {
+      "adjoint_relative_discrepancy": 1.222973472560789e-07,
+      "source_volumes_mL": {
+        "1": 195.4322,
+        "2": 33.5103,
+        "3": 4.1888,
+        "BKG": 6048.0
+      },
+      "quadrature_volumes_mL": {
+        "sphere_72": 195.581952,
+        "sphere_40": 33.495551999999996,
+        "sphere_20": 4.181760000000001
+      }
+    },
+    "Ac225": {
+      "adjoint_relative_discrepancy": 5.987830780780261e-08,
+      "source_volumes_mL": {
+        "1": 195.4322,
+        "2": 33.5103,
+        "3": 4.1888,
+        "BKG": 6048.0
+      },
+      "quadrature_volumes_mL": {
+        "sphere_72": 195.581952,
+        "sphere_40": 33.495551999999996,
+        "sphere_20": 4.181760000000001
+      }
+    }
+  }
+}
