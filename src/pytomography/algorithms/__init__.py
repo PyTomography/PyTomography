@@ -4,7 +4,7 @@ Statistical algorithms take a likelihood (:mod:`pytomography.likelihoods`), and 
 (:mod:`pytomography.priors`); calling one with the number of iterations and subsets reconstructs:
 
 * :class:`OSEM` and :class:`MLEM`: ordered subset expectation maximisation;
-* :class:`OSMAPOSL`, :class:`BSREM`, :class:`RBIMAP`: maximum a posteriori, with a prior;
+* :class:`OSMAPOSL`, :class:`BSREM`, :class:`RBIMAP`, :class:`OSSPS`: maximum a posteriori, with a prior;
 * :class:`RBIEM`: rescaled block iterative EM;
 * :class:`KEM`: the kernel method (with :class:`~pytomography.projectors.shared.KEMSystemMatrix`);
 * :class:`SART`: simultaneous algebraic reconstruction (least squares, e.g. CT);
@@ -25,3 +25,4 @@ from .preconditioned_gradient_ascent import PreconditionedGradientAscentAlgorith
 from .fbp import FilteredBackProjection
 from .dip_recon import DIPRecon
 from .cgls import CGLS
+from .ossps import OSSPS
