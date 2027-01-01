@@ -10,9 +10,66 @@ from ._renamed import renamed_arguments, sigma_from_fwhm, sigma_renamed
 import numpy as np
 import pytomography
 import torch
+import torch.nn.functional as F
 
 _SIGMAS_RENAMED = dict(sigma_theta=sigma_renamed('fwhm_theta', 'degrees'), sigma_r=sigma_renamed('fwhm_r', 'mm'),
                        sigma_z=sigma_renamed('fwhm_z', 'mm'))
+
+
+def _conv1d_axis(x: torch.Tensor, k: torch.nn.Conv1d, axis: int, adjoint: bool = False) -> torch.Tensor:
+    x = x.swapaxes(axis, 2)
+    flat = x.flatten(end_dim=-2).unsqueeze(1)
+    if not adjoint:
+        out = k(flat)
+    else:
+        weight = k.weight.to(device=x.device, dtype=x.dtype)
+        p = weight.shape[-1] // 2
+        if k.padding_mode == 'circular':
+            out = F.conv1d(F.pad(flat, (p, p), mode='circular'), weight.flip(-1))
+        else:
+            length = flat.shape[-1]
+            full = F.conv_transpose1d(flat, weight, padding=0)
+            out = full[..., p:p + length].clone()
+            if p > 0:
+                out[..., 0] = out[..., 0] + full[..., :p].sum(dim=-1)
+                out[..., -1] = out[..., -1] + full[..., p + length:].sum(dim=-1)
+    return out.reshape(x.shape).swapaxes(axis, 2)
+
+
+def _prepare_smoothing(shape, device, dtype, proj_meta, fwhm_theta, fwhm_r, fwhm_z, N_sigmas, FOV_mask):
+    sigma_theta, sigma_r, sigma_z = (sigma_from_fwhm(f) for f in (fwhm_theta, fwhm_r, fwhm_z))
+    dr, dz = proj_meta.dr
+    if sigma_theta > pytomography.delta:
+        # angle between neighbouring views, whichever way they turn and across 0/360 degrees
+        step = abs(torch.diff(proj_meta.angles)[0].item())
+        dtheta = step if step <= 180 else 360 - step
+    else:
+        dtheta = 1.0
+    kernels = []
+    for axis, (sigma, ds, mode) in enumerate(zip((sigma_theta, sigma_r, sigma_z), (dtheta, dr, dz),
+                                                 ('circular', 'replicate', 'replicate'))):
+        if sigma > pytomography.delta:
+            ksize = 2 * int(np.ceil(N_sigmas * sigma / ds)) + 1
+            k = get_1d_gaussian_kernel(sigma / ds, ksize, mode).to(device=device, dtype=dtype)
+            k.requires_grad_(False)
+            kernels.append((axis, k))
+    if FOV_mask is None:
+        return kernels, None, None
+    mask = torch.ones(shape, device=device, dtype=dtype) * FOV_mask.to(device=device, dtype=dtype)
+    mask_blur = mask.clone()
+    for axis, k in kernels:
+        mask_blur = _conv1d_axis(mask_blur, k, axis)
+    return kernels, mask, mask / (mask_blur + pytomography.delta)
+
+
+def _apply_smoothing(x, kernels, mask, scale, adjoint: bool = False) -> torch.Tensor:
+    pre, post = (scale, mask) if adjoint else (mask, scale)
+    out = x * pre.to(device=x.device, dtype=x.dtype) if pre is not None else x
+    for axis, k in (reversed(kernels) if adjoint else kernels):
+        out = _conv1d_axis(out, k, axis, adjoint=adjoint)
+    if post is not None:
+        return out * post.to(device=x.device, dtype=x.dtype)
+    return out.clone() if out is x else out
 
 
 @renamed_arguments(**_SIGMAS_RENAMED)
@@ -29,10 +86,11 @@ def get_smoothed_scatter(
     """Smooths SPECT projections with Gaussians along the views, r and z, normalised at the edge of the field of view.
 
     Each dimension whose FWHM is positive is convolved with a Gaussian kernel truncated at ``N_sigmas``
-    standard deviations (a standard deviation is the FWHM / 2.355), wrapping around along the views and repeating the edge values along r and z. The same
-    smoothing is applied to the field of view mask (all ones without ``FOV_mask``), and the smoothed projections are
-    divided by the smoothed mask and multiplied by the mask: values near the edge of the field of view are not pulled
-    towards the zeros outside it, and the result is 0 outside it. The view spacing is the angle between the first two
+    standard deviations (a standard deviation is the FWHM / 2.355), wrapping around along the views and repeating the
+    edge values along r and z. With ``FOV_mask``, the projections are multiplied by the mask before smoothing so counts
+    outside it do not bleed across the edge; the same smoothing is applied to the mask, and the smoothed projections
+    are divided by the smoothed mask and multiplied by the mask (normalised convolution: uniform values inside the
+    field of view are preserved, and the result is 0 outside it). The view spacing is the angle between the first two
     views, whichever way the views turn and across 0/360 degrees.
 
     Args:
@@ -48,36 +106,11 @@ def get_smoothed_scatter(
     Returns:
         torch.Tensor: The smoothed projections [θ, r, z].
     """
-    sigma_theta, sigma_r, sigma_z = (sigma_from_fwhm(f) for f in (fwhm_theta, fwhm_r, fwhm_z))
-    # spacing: the angle between neighbouring views, whichever way they turn (a negative step, as with decreasing
-    # angles, gave negative kernel sizes) and across 0/360 degrees
-    dr, dz = proj_meta.dr
-    step = abs(torch.diff(proj_meta.angles)[0].item())
-    dtheta = step if step <= 180 else 360 - step
-    dS = [dtheta, dr, dz]
-    # kernel size
-    kernel_size_theta = 2 * int(np.ceil(N_sigmas * sigma_theta / dtheta)) + 1
-    kernel_size_r = 2 * int(np.ceil(N_sigmas * sigma_r / dr)) + 1
-    kernel_size_z = 2 * int(np.ceil(N_sigmas * sigma_z / dz)) + 1
-    ksize = [kernel_size_theta, kernel_size_r, kernel_size_z]
-    sigmas = [sigma_theta, sigma_r, sigma_z]
-    # modes
-    norm_projections = torch.ones_like(scatter)
-    if FOV_mask is not None:
-        norm_projections = norm_projections * FOV_mask
-    norm_projections_blur = torch.clone(norm_projections)
-    modes = ['circular', 'replicate', 'replicate']
-    for i in range(3):
-        if sigmas[i]>pytomography.delta:
-            k = get_1d_gaussian_kernel(sigmas[i]/dS[i], ksize[i], modes[i]).to(pytomography.device)
-            scatter = scatter.swapaxes(i,2)
-            scatter = k(scatter.flatten(end_dim=-2).unsqueeze(1)).reshape(scatter.shape)
-            scatter = scatter.swapaxes(i,2)
-            norm_projections_blur = norm_projections_blur.swapaxes(i,2)
-            norm_projections_blur = k(norm_projections_blur.flatten(end_dim=-2).unsqueeze(1)).reshape(norm_projections_blur.shape)
-            norm_projections_blur = norm_projections_blur.swapaxes(i,2)
-    
-    return scatter*norm_projections / (norm_projections_blur + pytomography.delta)
+    kernels, mask, scale = _prepare_smoothing(
+        scatter.shape, scatter.device, scatter.dtype,
+        proj_meta, fwhm_theta, fwhm_r, fwhm_z, N_sigmas, FOV_mask,
+    )
+    return _apply_smoothing(scatter, kernels, mask, scale)
 
 @renamed_arguments(**_SIGMAS_RENAMED)
 def compute_EW_scatter(
@@ -137,9 +170,9 @@ def compute_EW_scatter(
         torch.Tensor | Sequence[torch.Tensor]: The scatter estimate [θ, r, z]. With
         ``return_scatter_variance_estimate``, the tuple (estimate, variance), where variance is a function that maps a
         tensor :math:`x` [θ, r, z] to
-        :math:`F(x)\,v\,F(x)` (element by element), with :math:`F` the smoothing (the identity without smoothing) and
-        :math:`v = (w_l \Delta_p / \Delta_l)^2 p_l + (w_u \Delta_p / \Delta_u)^2 p_u` the variance of the unsmoothed
-        estimate.
+        :math:`F^T(x)\,v\,F^T(x)` (element by element), with :math:`F^T` the adjoint of the smoothing (the identity
+        without smoothing) and :math:`v = (w_l \Delta_p / \Delta_l)^2 p_l + (w_u \Delta_p / \Delta_u)^2 p_u` the
+        variance of the unsmoothed estimate.
 
     Raises:
         ValueError: Smoothing is asked for without ``proj_meta``.
@@ -147,19 +180,26 @@ def compute_EW_scatter(
     projection_upper = 0 if projection_upper is None else projection_upper
     width_upper = 1 if width_upper is None else width_upper
     scatter_estimate = (projection_lower/width_lower*weighting_lower + projection_upper/width_upper*weighting_upper)*width_peak
-    
-    if (fwhm_r > 0) + (fwhm_theta > 0) + (fwhm_z > 0):
+    smooth = (fwhm_r > 0) + (fwhm_theta > 0) + (fwhm_z > 0)
+
+    if smooth:
         if proj_meta is None:
             raise ValueError("proj_meta must be provided if scatter is to be smoothed")
-        scatter_estimate = get_smoothed_scatter(scatter_estimate, proj_meta, fwhm_theta, fwhm_r, fwhm_z, N_sigmas, fov_mask)
-    
+        with torch.no_grad():
+            kernels, mask, scale = _prepare_smoothing(
+                scatter_estimate.shape, scatter_estimate.device, scatter_estimate.dtype,
+                proj_meta, fwhm_theta, fwhm_r, fwhm_z, N_sigmas, fov_mask,
+            )
+            scatter_estimate = _apply_smoothing(scatter_estimate, kernels, mask, scale)
+
     if return_scatter_variance_estimate:
         scatter_variance_estimate_diag = (width_peak / width_lower * weighting_lower) ** 2 * projection_lower + (width_peak / width_upper *weighting_upper) ** 2 * projection_upper
-        # Returns an operator F^TsF where F is the scatter blurring kernel
-        if (fwhm_r > 0) + (fwhm_theta > 0) + (fwhm_z > 0):
+        # Returns an operator x -> (F^T x) * v * (F^T x) where F is the scatter smoothing operator
+        if smooth:
+            @torch.no_grad()
             def scatter_variance_estimate(x):
-                x_smoothed = get_smoothed_scatter(x, proj_meta, fwhm_theta, fwhm_r, fwhm_z, N_sigmas, fov_mask)
-                return x_smoothed * scatter_variance_estimate_diag * x_smoothed
+                x_adj = _apply_smoothing(x, kernels, mask, scale, adjoint=True)
+                return x_adj * scatter_variance_estimate_diag.to(device=x.device, dtype=x.dtype) * x_adj
         else:
             scatter_variance_estimate = lambda x: x * scatter_variance_estimate_diag * x
         return scatter_estimate, scatter_variance_estimate
