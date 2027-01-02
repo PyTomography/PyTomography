@@ -82,6 +82,20 @@ class PoissonLogLikelihood(Likelihood):
             ratio.clamp_(max=float(limit))
         return self.system_matrix.backward(ratio, subset_idx) - norm_BP
     
+    def _expected_projections(
+        self,
+        object: torch.Tensor,
+        precomputed_forward_projection: torch.Tensor | None,
+        subset_idx: int | None,
+    ) -> torch.Tensor:
+        """Expected projections ``Hf + s`` for the second-derivative operators."""
+        if precomputed_forward_projection is not None:
+            return precomputed_forward_projection
+        FP = self.system_matrix.forward(object, subset_idx)
+        if self.additive_term is not None:
+            FP = FP + self._get_projection_subset(self.additive_term, subset_idx).to(FP.device, FP.dtype)
+        return FP
+
     def compute_gradient_ff(
         self,
         object: torch.Tensor,
@@ -90,23 +104,24 @@ class PoissonLogLikelihood(Likelihood):
         ) -> Callable:
         r"""The second derivative :math:`\nabla_{ff} L(g|f) = -H^T \left(g/(Hf+s)^2\right) H`, as an operator.
 
+        Bins with :math:`(H_m f + s_m)_i < \delta` (left out by :meth:`compute_gradient`) contribute zero.
+
         Args:
             object (torch.Tensor): The object :math:`f`, [Lx, Ly, Lz].
             precomputed_forward_projection (torch.Tensor | None, optional): The expected projections :math:`Hf + s`.
-                Defaults to None: :math:`Hf` is computed (without the additive term).
+                Defaults to None: :math:`Hf + s` is computed.
             subset_idx (int, optional): Subset index :math:`m`. Defaults to None: all the projections.
 
         Returns:
             Callable: A function that applies the operator to an object.
         """
-        if precomputed_forward_projection is None:
-            FP = self.system_matrix.forward(object, subset_idx)
-        else:
-            FP = precomputed_forward_projection
+        FP = self._expected_projections(object, precomputed_forward_projection, subset_idx)
         proj_subset = self._get_projection_subset(self.projections, subset_idx)
+        valid = FP >= pytomography.delta
+        denom = (FP + pytomography.delta) ** 2
         def operator(input):
             input = self.system_matrix.forward(input, subset_idx)
-            input = input * proj_subset / (FP**2 + pytomography.delta)
+            input = torch.where(valid, input * proj_subset / denom, torch.zeros_like(input))
             return -self.system_matrix.backward(input, subset_idx)
         return operator
     
@@ -118,22 +133,23 @@ class PoissonLogLikelihood(Likelihood):
         ):
         r"""The second derivative :math:`\nabla_{gf} L(g|f) = H / (Hf+s)`, as an operator.
 
+        Bins with :math:`(H_m f + s_m)_i < \delta` (left out by :meth:`compute_gradient`) contribute zero.
+
         Args:
             object (torch.Tensor): The object :math:`f`, [Lx, Ly, Lz].
             precomputed_forward_projection (torch.Tensor | None, optional): The expected projections :math:`Hf + s`.
-                Defaults to None: :math:`Hf` is computed (without the additive term).
+                Defaults to None: :math:`Hf + s` is computed.
             subset_idx (int, optional): Subset index :math:`m`. Defaults to None: all the projections.
 
         Returns:
             Callable: A function that applies the operator to an object (giving projections).
         """
-        if precomputed_forward_projection is None:
-            FP = self.system_matrix.forward(object, subset_idx)
-        else:
-            FP = precomputed_forward_projection
+        FP = self._expected_projections(object, precomputed_forward_projection, subset_idx)
+        valid = FP >= pytomography.delta
+        denom = FP + pytomography.delta
         def operator(input):
             input = self.system_matrix.forward(input, subset_idx)
-            return input / (FP + pytomography.delta)
+            return torch.where(valid, input / denom, torch.zeros_like(input))
         return operator
     
     def compute_gradient_sf(
@@ -144,21 +160,22 @@ class PoissonLogLikelihood(Likelihood):
         ):
         r"""The second derivative :math:`\nabla_{sf} L(g|f,s) = -g H / (Hf+s)^2`, as an operator (:math:`s` the scatter).
 
+        Bins with :math:`(H_m f + s_m)_i < \delta` (left out by :meth:`compute_gradient`) contribute zero.
+
         Args:
             object (torch.Tensor): The object :math:`f`, [Lx, Ly, Lz].
             precomputed_forward_projection (torch.Tensor | None, optional): The expected projections :math:`Hf + s`.
-                Defaults to None: :math:`Hf` is computed (without the additive term).
+                Defaults to None: :math:`Hf + s` is computed.
             subset_idx (int, optional): Subset index :math:`m`. Defaults to None: all the projections.
 
         Returns:
             Callable: A function that applies the operator to an object (giving projections).
         """
         proj_subset = self._get_projection_subset(self.projections, subset_idx)
-        if precomputed_forward_projection is None:
-            FP = self.system_matrix.forward(object, subset_idx)
-        else:
-            FP = precomputed_forward_projection
+        FP = self._expected_projections(object, precomputed_forward_projection, subset_idx)
+        valid = FP >= pytomography.delta
+        denom = (FP + pytomography.delta) ** 2
         def operator(input):
             input = self.system_matrix.forward(input, subset_idx)
-            return -input * proj_subset / (FP + pytomography.delta)**2
+            return torch.where(valid, -input * proj_subset / denom, torch.zeros_like(input))
         return operator
