@@ -347,8 +347,24 @@ class LinearPreconditionedGradientAscentAlgorithm(PreconditionedGradientAscentAl
         if not(return_pct):
             return uncertainty_abs
         else:
-            uncertainty_rel = uncertainty_abs / (final_recon*mask).sum().item() * 100
+            uncertainty_rel = uncertainty_abs / (final_recon * mask.to(final_recon.device)).sum().item() * 100
             return uncertainty_abs, uncertainty_rel
+
+    def _active_update_scale(self, object_future_update: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        """Scale of the clamping and ``support`` steps of an update, and the unclamped future image before ``support``.
+
+        In :meth:`__call__`, ``f^{n+1} = support * max(h, addition_after_iteration)``. Voxels clamped at
+        ``addition_after_iteration`` or outside ``support`` are locally constant, so their derivatives are zero.
+        """
+        if self.support is None:
+            active = (object_future_update > self.addition_after_iteration).to(object_future_update.dtype)
+            return active, object_future_update
+        support = self.support.to(device=object_future_update.device, dtype=object_future_update.dtype)
+        nonzero = support != 0
+        safe_support = torch.where(nonzero, support, torch.ones_like(support))
+        unscaled_future = torch.where(nonzero, object_future_update / safe_support, torch.zeros_like(object_future_update))
+        active = nonzero & (unscaled_future > self.addition_after_iteration)
+        return torch.where(active, support, torch.zeros_like(support)), unscaled_future
 
     def _compute_V(
         self,
@@ -372,14 +388,19 @@ class LinearPreconditionedGradientAscentAlgorithm(PreconditionedGradientAscentAl
         """
         if subiteration_number is None:
             subiteration_number = len(data_storage_callback.objects) - 1
-        # Get final reconstruciton
+        # Get final reconstruction
         final_recon = data_storage_callback.objects[subiteration_number].to(pytomography.device)
-        # Apply filter if provided
+        mask_tensor = mask.to(device=pytomography.device, dtype=final_recon.dtype)
+        # Apply filter if provided (transpose on the mask for linear error propagation)
         if post_recon_filter is not None:
-            Q_sequence_current = post_recon_filter(mask)
-            final_recon = post_recon_filter(final_recon)
+            if hasattr(post_recon_filter, 'backward') and hasattr(post_recon_filter, 'forward'):
+                Q_sequence_current = post_recon_filter.backward(mask_tensor)
+                final_recon = post_recon_filter.forward(final_recon)
+            else:
+                Q_sequence_current = post_recon_filter(mask_tensor)
+                final_recon = post_recon_filter(final_recon)
         else:
-            Q_sequence_current = mask.clone()
+            Q_sequence_current = mask_tensor.clone()
         V = 0
         for n in range(subiteration_number, 0, -1):
             V += self._compute_B(Q_sequence_current, data_storage_callback, n-1, include_additive_term=include_additive_term)
@@ -403,6 +424,7 @@ class LinearPreconditionedGradientAscentAlgorithm(PreconditionedGradientAscentAl
         Returns:
             torch.Tensor: Resulting output object from the operation of :math:`Q` on the input object
         """ 
+        n_iter = n // self.n_subsets
         if self.n_subsets==1:
             subset_idx = None
         else:
@@ -410,16 +432,17 @@ class LinearPreconditionedGradientAscentAlgorithm(PreconditionedGradientAscentAl
         object_current_update = data_storage_callback.objects[n].to(pytomography.device)
         object_future_update = data_storage_callback.objects[n+1].to(pytomography.device)
         FP_current_update = data_storage_callback.projections_predicted[n].to(pytomography.device)
+        active_scale, unscaled_future = self._active_update_scale(object_future_update)
+        input_active = input * active_scale
         likelihood_grad_ff = self.likelihood.compute_gradient_ff(object_current_update, FP_current_update, subset_idx)
-        # TODO Fix None argument later (required for relaxation sequence)
-        output = input * object_current_update * self._linear_preconditioner_factor(None, subset_idx)
+        output = input_active * object_current_update * self._linear_preconditioner_factor(n_iter, subset_idx)
         if self.prior is not None:
             self.prior.set_beta_scale(self.likelihood.system_matrix.get_weighting_subset(subset_idx))
             self.prior.set_object(object_current_update)
             output = likelihood_grad_ff(output) - self.prior(derivative_order=2)(output)
         else:
             output = likelihood_grad_ff(output)
-        output += (object_future_update / (object_current_update+pytomography.delta)) * input
+        output += (unscaled_future / (object_current_update+pytomography.delta)) * input_active
         return output
     
     def _compute_B(
@@ -440,6 +463,7 @@ class LinearPreconditionedGradientAscentAlgorithm(PreconditionedGradientAscentAl
         Returns:
             torch.Tensor: Resulting output projections from the operation of :math:`B` on the input object
         """
+        n_iter = n // self.n_subsets
         if self.n_subsets==1:
             subset_idx = None
             subset_indices_array = torch.arange(self.likelihood.system_matrix.proj_meta.shape[0]).to(torch.long).to(pytomography.device)
@@ -447,8 +471,10 @@ class LinearPreconditionedGradientAscentAlgorithm(PreconditionedGradientAscentAl
             subset_idx = n%self.n_subsets
             subset_indices_array = self.likelihood.system_matrix.subset_indices_array[subset_idx]
         object_current_update = data_storage_callback.objects[n].to(pytomography.device)
+        object_future_update = data_storage_callback.objects[n+1].to(pytomography.device)
         FP_current_update = data_storage_callback.projections_predicted[n].to(pytomography.device)
-        output = input * object_current_update * self._linear_preconditioner_factor(None, subset_idx)
+        active_scale, _ = self._active_update_scale(object_future_update)
+        output = (input * active_scale) * object_current_update * self._linear_preconditioner_factor(n_iter, subset_idx)
         output_primary = self.likelihood.compute_gradient_gf(object_current_update, FP_current_update, subset_idx)(output)
         dim_idx = len(FP_current_update.shape) - len(self.likelihood.system_matrix.proj_meta.shape) # the subset dimension is always 0 unless dual photopeak is used, in which case it may be dimension 1
         extra_dims = [FP_current_update.shape[i] for i in range(dim_idx)]
@@ -575,21 +601,20 @@ class RBIEM(LinearPreconditionedGradientAscentAlgorithm):
             prior = prior
             )
         
-    def _compute_preconditioner(self, object: torch.Tensor, n_iter: int, n_subset: int) -> torch.Tensor:
-        r"""The preconditioner :math:`C^n(f^n) = f^n / (r_m \sum_k H_k^T 1)`.
+    def _linear_preconditioner_factor(self, n_iter: int, n_subset: int) -> torch.Tensor:
+        r"""The linear preconditioner factor :math:`D^n = 1 / (r_m \sum_k H_k^T 1)`.
 
         Args:
-            object (torch.Tensor): The object :math:`f^n`.
             n_iter (int): Iteration number.
             n_subset (int): Subset index :math:`m`.
 
         Returns:
-            torch.Tensor: The preconditioner, [Lx, Ly, Lz].
+            torch.Tensor: The linear preconditioner factor, [Lx, Ly, Lz].
         """
         norm_BP = self.likelihood._get_normBP(n_subset)
         norm_BP_allsubsets = self.likelihood._get_normBP(n_subset, return_sum=True)
         rm = torch.max(norm_BP / (norm_BP_allsubsets + pytomography.delta))
-        return object/(norm_BP_allsubsets*rm + pytomography.delta)
+        return 1 / (norm_BP_allsubsets * rm + pytomography.delta)
     
 class RBIMAP(PreconditionedGradientAscentAlgorithm):
     r"""Rescaled block iterative maximum a posteriori (RBI-MAP), RBI-EM with a prior.

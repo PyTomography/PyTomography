@@ -20,6 +20,31 @@ import pytomography
 from pytomography.utils import get_object_nearest_neighbour
 from pytomography.metadata import ObjectMeta
 
+def _shift_replicate_transpose(tensor: torch.Tensor, shifts: tuple[int, int, int]) -> torch.Tensor:
+    """Exact transpose of :func:`get_object_nearest_neighbour` with ``mode='replicate'``."""
+    out = tensor
+    for dim, s in enumerate(shifts):
+        if s == 0:
+            continue
+        length = out.shape[dim]
+        shifted = torch.zeros_like(out)
+        if s > 0:
+            if s < length:
+                shifted.narrow(dim, s, length - s).copy_(out.narrow(dim, 0, length - s))
+                shifted.narrow(dim, length - 1, 1).add_(out.narrow(dim, length - s, s).sum(dim=dim, keepdim=True))
+            else:
+                shifted.narrow(dim, length - 1, 1).copy_(out.sum(dim=dim, keepdim=True))
+        else:
+            a = -s
+            if a < length:
+                shifted.narrow(dim, 0, length - a).copy_(out.narrow(dim, a, length - a))
+                shifted.narrow(dim, 0, 1).add_(out.narrow(dim, 0, a).sum(dim=dim, keepdim=True))
+            else:
+                shifted.narrow(dim, 0, 1).copy_(out.sum(dim=dim, keepdim=True))
+        out = shifted
+    return out
+
+
 class NearestNeighbourPrior(Prior):
     r"""The base class of the nearest neighbour priors; subclasses define the functions :math:`\phi`.
 
@@ -138,11 +163,34 @@ class NearestNeighbourPrior(Prior):
         """
         raise NotImplementedError(f"Prior derivative of order 2 not fully implemented: must implement both phi2_1 and phi2_2 methods")
 
+    @torch.no_grad()
+    def _apply_second_order_adjoint(self, input: torch.Tensor) -> torch.Tensor:
+        """Applies the transpose of the Jacobian of the prior gradient to ``input``."""
+        u = self.beta * self.beta_scale_factor * self.FOV_scale.to(device=input.device, dtype=input.dtype) * input
+        for transform in self.obj2obj_transforms[::-1]:
+            u = transform.backward(u)
+        obj = self.object.to(device=input.device, dtype=input.dtype)
+        out = torch.zeros_like(u)
+        for i in (-1, 0, 1):
+            for j in (-1, 0, 1):
+                for k in (-1, 0, 1):
+                    if i == 0 and j == 0 and k == 0:
+                        continue
+                    w = self.weight((i, j, k))
+                    if torch.is_tensor(w):
+                        w = w.to(device=input.device, dtype=input.dtype)
+                    neighbour = get_object_nearest_neighbour(obj, (i, j, k))
+                    out += self.phi2_1(obj, neighbour) * w * u
+                    out += _shift_replicate_transpose(self.phi2_2(obj, neighbour) * w * u, (i, j, k))
+        return out
+
     def __call__(self, derivative_order: int = 0) -> float | torch.Tensor | Callable:
         """The prior, its gradient or its second derivative at the object set with :meth:`~Prior.set_object`.
 
         The derivatives are scaled by the factor set with :meth:`~Prior.set_beta_scale` (the subset's share of the
-        data); every order is multiplied by :math:`\\beta` and the field of view scale.
+        data); every order is multiplied by :math:`\\beta` and the field of view scale. For ``derivative_order=2``,
+        the returned operator applies the transpose of the Jacobian of the gradient (for linearised uncertainty
+        propagation), accounting for ``FOV_scale``, ``obj2obj_transforms`` and non-symmetric neighbour weights.
 
         Args:
             derivative_order (int, optional): 0 for the prior's value, 1 for its gradient, 2 for its second derivative.
@@ -160,9 +208,9 @@ class NearestNeighbourPrior(Prior):
         elif derivative_order==1:
             return self._pair_contribution(self.phi1, beta_scale=True)
         elif derivative_order==2:
-            diagonal_component = self._pair_contribution(self.phi2_1, beta_scale=True)
-            blur_component = lambda input: self._pair_contribution(self.phi2_2, second_order_derivative_object = input, beta_scale=True)
-            return lambda input: diagonal_component * input + blur_component(input)
+            if type(self).phi2_1 is NearestNeighbourPrior.phi2_1 or type(self).phi2_2 is NearestNeighbourPrior.phi2_2:
+                raise NotImplementedError("Prior derivative of order 2 not fully implemented: must implement both phi2_1 and phi2_2 methods")
+            return self._apply_second_order_adjoint
         else:
             raise NotImplementedError(f"Prior not implemented for derivative order >2")
 
@@ -196,6 +244,14 @@ class QuadraticPrior(NearestNeighbourPrior):
         r"""The quadratic prior's :math:`\phi_1(f_r, f_s) = (f_r-f_s)/\delta`."""
         return (fr - fs) / self.delta
 
+    def phi2_1(self, fr, fs):
+        r"""The quadratic prior's :math:`\phi_2^{(1)}(f_r, f_s) = 1/\delta`."""
+        return torch.ones_like(fr) / self.delta
+
+    def phi2_2(self, fr, fs):
+        r"""The quadratic prior's :math:`\phi_2^{(2)}(f_r, f_s) = -1/\delta`."""
+        return -torch.ones_like(fr) / self.delta
+
 class LogCoshPrior(NearestNeighbourPrior):
     r"""The log-cosh prior: :math:`\phi_0(f_r, f_s) = \log \cosh \left[(f_r-f_s)/\delta\right]`.
 
@@ -226,6 +282,15 @@ class LogCoshPrior(NearestNeighbourPrior):
     def phi1(self, fr, fs):
         r"""The log-cosh prior's :math:`\phi_1(f_r, f_s) = \tanh\left[(f_r-f_s)/\delta\right]`."""
         return torch.tanh((fr - fs) / self.delta)
+
+    def phi2_1(self, fr, fs):
+        r"""The log-cosh prior's :math:`\phi_2^{(1)}(f_r, f_s) = \mathrm{sech}^2\left[(f_r-f_s)/\delta\right]/\delta`."""
+        t = torch.tanh((fr - fs) / self.delta)
+        return (1 - t * t) / self.delta
+
+    def phi2_2(self, fr, fs):
+        r"""The log-cosh prior's :math:`\phi_2^{(2)}(f_r, f_s) = -\mathrm{sech}^2\left[(f_r-f_s)/\delta\right]/\delta`."""
+        return -self.phi2_1(fr, fs)
 
 class RelativeDifferencePrior(NearestNeighbourPrior):
     r"""The relative difference prior: :math:`\phi_0(f_r, f_s) = \frac{(f_r-f_s)^2}{f_r+f_s+\gamma|f_r-f_s|+\delta}`.
