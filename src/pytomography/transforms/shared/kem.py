@@ -8,15 +8,44 @@ from pytomography.transforms import Transform
 from pytomography.metadata import ObjectMeta, ProjMeta
 
 
+def _shift_replicate_transpose(tensor: torch.Tensor, shifts: tuple[int, int, int]) -> torch.Tensor:
+    """Exact transpose of :func:`get_object_nearest_neighbour` with ``mode='replicate'``.
+
+    The forward shift maps ``x`` to ``y[a, b, c] = x[clamp(a + s0), clamp(b + s1), clamp(c + s2)]``, which is
+    separable across the three axes. Its transpose accumulates entries whose clamped destination falls on a boundary.
+    """
+    out = tensor
+    for dim, s in enumerate(shifts):
+        if s == 0:
+            continue
+        length = out.shape[dim]
+        shifted = torch.zeros_like(out)
+        if s > 0:
+            if s < length:
+                shifted.narrow(dim, s, length - s).copy_(out.narrow(dim, 0, length - s))
+                shifted.narrow(dim, length - 1, 1).add_(out.narrow(dim, length - s, s).sum(dim=dim, keepdim=True))
+            else:
+                shifted.narrow(dim, length - 1, 1).copy_(out.sum(dim=dim, keepdim=True))
+        else:
+            a = -s
+            if a < length:
+                shifted.narrow(dim, 0, length - a).copy_(out.narrow(dim, a, length - a))
+                shifted.narrow(dim, 0, 1).add_(out.narrow(dim, 0, a).sum(dim=dim, keepdim=True))
+            else:
+                shifted.narrow(dim, 0, 1).copy_(out.sum(dim=dim, keepdim=True))
+        out = shifted
+    return out
+
+
 class KEMTransform(Transform):
     r"""Object-to-object transform that maps a coefficient image :math:`\alpha` to the image :math:`f = K\alpha`.
 
     Each voxel of :math:`f` is a weighted mean of the coefficients in the ``size`` x ``size`` x ``size`` neighbourhood
     around it. The weight of a neighbour is the product of the support kernels of every support image (how alike the
     two voxels are in it) and the distance kernel, normalised so that each voxel's weights sum to 1. The kernel is
-    computed in :meth:`configure`; it takes ``size**3`` images of memory. :meth:`backward` applies the same
-    operation as :meth:`forward` (:math:`K` is taken as symmetric). Used by
-    :class:`~pytomography.projectors.shared.KEMSystemMatrix` and :class:`~pytomography.algorithms.KEM`.
+    computed in :meth:`configure`; it takes ``size**3`` images of memory. :meth:`backward` applies the exact transpose
+    :math:`K^T`. Used by :class:`~pytomography.projectors.shared.KEMSystemMatrix` and
+    :class:`~pytomography.algorithms.KEM`.
 
     Args:
         support_objects (Sequence[torch.Tensor]): The support images (e.g. CT, MRI or PET images), [Lx, Ly, Lz] each,
@@ -150,9 +179,9 @@ class KEMTransform(Transform):
     
     @torch.no_grad()
     def forward(
-		self,
-		object: torch.Tensor,
-	) -> torch.tensor:
+        self,
+        object: torch.Tensor,
+    ) -> torch.Tensor:
         r"""The image :math:`K\alpha` of a coefficient image.
 
         Args:
@@ -161,20 +190,30 @@ class KEMTransform(Transform):
         Returns:
             torch.Tensor: The image :math:`K\alpha`, [Lx, Ly, Lz].
         """
-        object_return = torch.zeros(object.shape).to(self.device)
+        object = object.to(pytomography.device)
+        object_return = torch.zeros(object.shape, dtype=object.dtype, device=pytomography.device)
         for i in self.idxs:
+            ii = int(i)
             for j in self.idxs:
+                jj = int(j)
                 for k in self.idxs:
-                    neighbour = get_object_nearest_neighbour(object, (i,j,k))
-                    object_return += self.kernel[i+self.idx_max,j+self.idx_max,k+self.idx_max].to(pytomography.device) * neighbour
+                    kk = int(k)
+                    neighbour = get_object_nearest_neighbour(object, (ii, jj, kk))
+                    weight = self.kernel[ii + self.idx_max, jj + self.idx_max, kk + self.idx_max].to(
+                        device=pytomography.device, dtype=object.dtype
+                    )
+                    object_return += weight * neighbour
         return object_return
-        
+
     @torch.no_grad()
     def backward(
-		self,
-		object: torch.Tensor,
-	) -> torch.tensor:
-        r"""The transpose :math:`K^T`, applied as :meth:`forward` (:math:`K` is taken as symmetric).
+        self,
+        object: torch.Tensor,
+    ) -> torch.Tensor:
+        r"""The exact transpose :math:`K^T` applied to an image.
+
+        Because row normalization, ``top_N`` neighbour selection and replicate boundary padding make :math:`K`
+        non-symmetric in general, this accumulates incoming weights from every voxel that references each neighbour.
 
         Args:
             object (torch.Tensor): An image, [Lx, Ly, Lz].
@@ -182,4 +221,16 @@ class KEMTransform(Transform):
         Returns:
             torch.Tensor: :math:`K^T` applied to it, [Lx, Ly, Lz].
         """
-        return self.forward(object)
+        object = object.to(pytomography.device)
+        object_return = torch.zeros(object.shape, dtype=object.dtype, device=pytomography.device)
+        for i in self.idxs:
+            ii = int(i)
+            for j in self.idxs:
+                jj = int(j)
+                for k in self.idxs:
+                    kk = int(k)
+                    weight = self.kernel[ii + self.idx_max, jj + self.idx_max, kk + self.idx_max].to(
+                        device=pytomography.device, dtype=object.dtype
+                    )
+                    object_return += _shift_replicate_transpose(weight * object, (ii, jj, kk))
+        return object_return
